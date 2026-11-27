@@ -13,7 +13,7 @@ class PymesRepository {
     findAllActivasParaSwipe() {
         return new Promise((resolve, reject) => {
             const sql = `
-                SELECT p.id, p.alias_publico, p.rubro, p.provincia, p.resena, 
+                SELECT p.id, p.nombre, p.cuit, p.alias_publico, p.rubro, p.provincia, p.resena, 
                        p.calificacion, p.antiguedad_anios, p.capacidad_maxima, p.nivel
                 FROM pymes p
                 INNER JOIN membresias m 
@@ -86,6 +86,15 @@ class PymesRepository {
     setActiva(id, activa) {
         return new Promise((resolve, reject) => {
             this.db.run(`UPDATE pymes SET activa = ? WHERE id = ?`, [activa ? 1 : 0, id], function(err) {
+                if (err) return reject(err);
+                resolve(this.changes > 0);
+            });
+        });
+    }
+
+    desactivarPorCuit(cuit) {
+        return new Promise((resolve, reject) => {
+            this.db.run(`UPDATE pymes SET activa = 0 WHERE cuit = ?`, [cuit], function(err) {
                 if (err) return reject(err);
                 resolve(this.changes > 0);
             });

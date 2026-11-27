@@ -108,7 +108,7 @@ function createPymesController({ pymesRepo, asignacionesRepo, membresiasService,
 
                 const asignaciones = await asignacionesRepo.findByCuit(cuitNormalizado);
                 const pendientes = asignaciones.filter(a => a.estado === 'pendiente');
-                const saldoPendiente = pendientes.reduce((acc, a) => acc + a.monto_asignado, 0);
+                const saldoPendiente = pendientes.reduce((acc, a) => acc + (Number(a.retorno_pyme) || Number(a.monto_asignado) || 0), 0);
 
                 return res.status(200).json({
                     pyme: {
@@ -120,6 +120,8 @@ function createPymesController({ pymesRepo, asignacionesRepo, membresiasService,
                         nivel: pyme.nivel
                     },
                     saldo_pendiente: parseFloat(saldoPendiente.toFixed(2)),
+                    saldo_acumulado: parseFloat(saldoPendiente.toFixed(2)),
+                    asignaciones_pendientes: pendientes.length,
                     asignaciones: asignaciones
                 });
             } catch (error) {
@@ -127,14 +129,40 @@ function createPymesController({ pymesRepo, asignacionesRepo, membresiasService,
             }
         },
 
-        // T7: Pagar deuda / Jugar y cubrir deuda
+        // T7: Pagar deuda / Cobrar comisiones
         async pagar(req, res) {
             try {
-                const { asignacion_id } = req.body;
-                if (!asignacion_id) {
-                    return res.status(400).json({ error: "Debe indicar la asignacion_id a pagar." });
+                const { asignacion_id, cuit } = req.body;
+                if (!asignacion_id && !cuit) {
+                    return res.status(400).json({ error: "Debe indicar la asignacion_id o el CUIT de la Secadora a liquidar." });
                 }
 
+                // Liquidación global de comisiones por CUIT (Portal Secadoras)
+                if (cuit) {
+                    const cuitNormalizado = normalizarCuit(cuit);
+                    const asignaciones = await asignacionesRepo.findByCuit(cuitNormalizado);
+                    const pendientes = asignaciones.filter(a => a.estado === 'pendiente');
+                    if (pendientes.length === 0) {
+                        return res.status(400).json({ error: "No hay comisiones de lavado pendientes para cobrar en esta Secadora." });
+                    }
+                    let totalLiquidado = 0;
+                    for (const asig of pendientes) {
+                        await asignacionesRepo.marcarComoPagada(asig.id);
+                        totalLiquidado += (Number(asig.retorno_pyme) || Number(asig.monto_asignado) || 0);
+                        eventBus.emit('pago:registrado', {
+                            asignacion_id: asig.id,
+                            pyme_id: asig.pyme_id,
+                            monto: asig.monto_asignado
+                        });
+                    }
+                    return res.status(200).json({
+                        mensaje: `¡Comisiones cobradas con éxito! Se liquidaron ${pendientes.length} cuotas de lavado por un total de $${totalLiquidado.toLocaleString('es-AR')}.`,
+                        cuotas_liquidadas: pendientes.length,
+                        total: totalLiquidado
+                    });
+                }
+
+                // Liquidación individual por ID de asignación
                 const asignacion = await asignacionesRepo.findById(asignacion_id);
                 if (!asignacion) {
                     return res.status(404).json({ error: `La asignación #${asignacion_id} no existe.` });
@@ -153,7 +181,7 @@ function createPymesController({ pymesRepo, asignacionesRepo, membresiasService,
                 });
 
                 return res.status(200).json({
-                    mensaje: "¡Jackpot cubierto! Los fondos fueron procesados y la deuda cancelada.",
+                    mensaje: "¡Comisión liquidada! Los fondos fueron procesados y la cuota cancelada.",
                     asignacion_id: asignacion_id
                 });
             } catch (error) {

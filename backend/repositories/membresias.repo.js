@@ -22,6 +22,10 @@ class MembresiasRepository {
         });
     }
 
+    findByReferencia(tipo, referencia) {
+        return this.findActiva(tipo, referencia);
+    }
+
     create({ tipo, referencia, nivel, precio_usd }) {
         return new Promise((resolve, reject) => {
             const sql = `
@@ -33,6 +37,22 @@ class MembresiasRepository {
                 resolve({ id: this.lastID });
             });
         });
+    }
+
+    async cambiarNivel(tipo, referencia, nivel, precio_usd) {
+        // Cancelar la anterior si existe
+        await this.cancelarPorReferencia(tipo, referencia);
+        // Crear la nueva
+        const nueva = await this.create({ tipo, referencia, nivel, precio_usd });
+        await this.registrarPago({ membresia_id: nueva.id, monto_usd: precio_usd });
+        return {
+            id: nueva.id,
+            tipo,
+            referencia,
+            nivel,
+            precio_usd,
+            estado: 'activa'
+        };
     }
 
     cancelarPorReferencia(tipo, referencia) {
@@ -47,6 +67,10 @@ class MembresiasRepository {
                 resolve(this.changes > 0);
             });
         });
+    }
+
+    cancelar(tipo, referencia) {
+        return this.cancelarPorReferencia(tipo, referencia);
     }
 
     registrarPago({ membresia_id, monto_usd }) {

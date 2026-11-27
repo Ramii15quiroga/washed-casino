@@ -8,9 +8,11 @@
 const { MembresiaFactory } = require('./membresia.factory');
 
 class MembresiasService {
-    constructor(membresiasRepo, eventBus) {
+    constructor(membresiasRepo, eventBus, asignacionesRepo = null, pymesRepo = null) {
         this.membresiasRepo = membresiasRepo;
         this.eventBus = eventBus;
+        this.asignacionesRepo = asignacionesRepo;
+        this.pymesRepo = pymesRepo;
     }
 
     getPlanes() {
@@ -62,7 +64,20 @@ class MembresiasService {
     }
 
     async cancelarPyme(cuit) {
-        return this.cancelar('pyme', cuit);
+        if (this.asignacionesRepo) {
+            const asignaciones = await this.asignacionesRepo.findByCuit(cuit);
+            const pendientes = asignaciones.filter(a => a.estado === 'pendiente');
+            if (pendientes.length > 0) {
+                const err = new Error(`No se puede cancelar la suscripción de la Secadora: posee ${pendientes.length} asignación(es) de lavado pendiente(s) de liquidar.`);
+                err.status = 400;
+                throw err;
+            }
+        }
+        const resultado = await this.cancelar('pyme', cuit);
+        if (this.pymesRepo) {
+            await this.pymesRepo.desactivarPorCuit(cuit);
+        }
+        return resultado;
     }
 
     async cancelar(tipo, referencia) {

@@ -292,6 +292,10 @@ class WashedStore {
                 if (this._state.saldoPyme) {
                     this._state.saldoPyme.asignaciones_pendientes = 0;
                     this._state.saldoPyme.saldo_acumulado = 0;
+                    this._state.saldoPyme.saldo_pendiente = 0;
+                    if (this._state.saldoPyme.asignaciones) {
+                        this._state.saldoPyme.asignaciones.forEach(a => a.estado = 'pagado');
+                    }
                 }
                 this._emitChange();
                 break;

@@ -73,7 +73,9 @@ const repartoService = new RepartoService(
 
 const membresiasService = new MembresiasService(
     membresiasRepo,
-    eventBus
+    eventBus,
+    asignacionesRepo,
+    pymesRepo
 );
 
 // Inyección de dependencias en Controladores (MVC)
