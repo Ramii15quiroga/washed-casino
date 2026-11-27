@@ -21,6 +21,17 @@
     <div id="app" class="phone-wrapper">
         <div class="phone">
 
+            <!-- TOAST NOTIFICATION FLOTANTE (Sin Alert) -->
+            <div v-if="state.toast.visible" class="toast-container">
+                <div class="toast" :class="state.toast.tipo" @click="ocultarToast">
+                    <span v-if="state.toast.tipo === 'success'">✅</span>
+                    <span v-else-if="state.toast.tipo === 'error'">❌</span>
+                    <span v-else-if="state.toast.tipo === 'warning'">⚠️</span>
+                    <span v-else>ℹ️</span>
+                    <span>{{ state.toast.mensaje }}</span>
+                </div>
+            </div>
+
             <!-- Barra Superior de Teléfono (Notch / Isla Dinámica) -->
             <div class="notch-bar">
                 <span>09:41</span>
@@ -28,12 +39,9 @@
                 <span>5G 🔋</span>
             </div>
 
-            <!-- Header de la Aplicación -->
+            <!-- Header de la App -->
             <div class="top">
-                <div class="app-brand">
-                    <span class="fire">🔥</span>
-                    <span>WASHED</span>
-                </div>
+                <button class="back" aria-label="Volver" @click="volverPaso">‹</button>
                 <div class="ttl">
                     <span v-if="state.pestanaActual === 'lavado' && state.pasoLavado === 1">Tu Cita Financiera</span>
                     <span v-else-if="state.pestanaActual === 'lavado' && state.pasoLavado === 2">Elegir Secadoras</span>
@@ -59,9 +67,13 @@
                 <!-- PASO 1: CONFIGURAR CITA FINANCIERA (MONTO A LAVAR) -->
                 <div v-if="state.pasoLavado === 1" class="view-content">
                     <div class="wash-config-card">
-                        <label style="font-weight: 800; font-size: 15px; color: var(--mut);">
-                            ¿Cuánto dinero querés blanquear hoy?
-                        </label>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <label style="font-weight: 800; font-size: 14px; color: var(--mut);">
+                                ¿Cuánto dinero querés blanquear hoy?
+                            </label>
+                            <span class="badge prem" style="font-size: 11px;">Tope: USD {{ formatNumber(state.membresiaCliente.topeLavadoUsd) }}</span>
+                        </div>
+
                         <input
                             type="number"
                             class="input-money"
@@ -80,9 +92,14 @@
                             <span class="chip" @click="onMontoChange(250000)">$250.000</span>
                         </div>
 
+                        <!-- Advertencia si supera el tope de su membresía -->
+                        <div v-if="state.montoLavado > state.membresiaCliente.topeLavadoUsd" style="background: rgba(233, 69, 96, 0.15); border: 1px solid var(--rd); border-radius: 12px; padding: 10px; font-size: 12px; color: #ff8fa1;">
+                            ⚠️ El monto ingresado supera el tope de tu plan <b>{{ state.membresiaCliente.nivel }}</b> (USD {{ formatNumber(state.membresiaCliente.topeLavadoUsd) }}). Actualizá tu membresía en la pestaña 👑 Planes para operar sin límites.
+                        </div>
+
                         <!-- Método de Entrega -->
-                        <div style="margin-top: 6px;">
-                            <label style="font-size: 13px; color: var(--mut); display: block; margin-bottom: 6px;">Método de canalización:</label>
+                        <div style="margin-top: 4px;">
+                            <label style="font-size: 13px; color: var(--mut); display: block; margin-bottom: 6px;">Canal de depósito:</label>
                             <select
                                 :value="state.metodoPago"
                                 @change="e => onMetodoChange(e.target.value)"
@@ -101,7 +118,7 @@
                                 <b>USD {{ formatNumber(state.montoLavado) }}</b>
                             </div>
                             <div class="calc-row">
-                                <span>Comisión Washed (3% fija):</span>
+                                <span>Comisión Washed (3% Decorator):</span>
                                 <b style="color: var(--am);">- USD {{ formatNumber(state.montoLavado * 0.03) }}</b>
                             </div>
                             <div class="calc-row total">
@@ -120,7 +137,7 @@
                     </div>
 
                     <div style="background: rgba(0, 229, 255, 0.05); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 16px; padding: 14px; font-size: 13px; color: var(--mut);">
-                        🔒 <b>Tu Privacidad es Sagrada:</b> Ninguna PYME conocerá tu identidad real. La transacción se anonimiza mediante tokens criptográficos y mapeo a ciegas.
+                        🔒 <b>Tu Identidad está Cifrada:</b> Las secadoras nunca ven tu nombre. Se genera un código `Tx#` anónimo mediante el <b>AnonimizacionHashDecorator</b>.
                     </div>
                 </div>
 
@@ -179,10 +196,21 @@
                             </div>
                         </div>
 
-                        <!-- ESTADO 1 & 4: TARJETA ACTIVA (IDEAL O COMPLETA) -->
+                        <!-- ESTADO 1 & 4: TARJETA ACTIVA CON ARRASTRE TÁCTIL (SWIPE GESTURE) -->
                         <template v-else-if="tarjetaActual">
                             <div class="peek"></div>
-                            <div class="card">
+                            <div
+                                class="card"
+                                :style="cardTransformStyle"
+                                @pointerdown="iniciarArrastre"
+                                @pointermove="moverArrastre"
+                                @pointerup="finalizarArrastre"
+                                @pointercancel="finalizarArrastre"
+                            >
+                                <!-- Sellos Dinámicos de Tinder (LIKE / NOPE) -->
+                                <div class="stamp like" :style="{ opacity: stampLikeOpacity }">MATCH</div>
+                                <div class="stamp nope" :style="{ opacity: stampNopeOpacity }">NOPE</div>
+
                                 <div class="head">
                                     <div class="av" :class="{ b: tarjetaActual.nivel === 'Plus', c: tarjetaActual.nivel === 'Basico' }">
                                         {{ getInitials(tarjetaActual.alias_publico || tarjetaActual.nombre) }}
@@ -241,7 +269,7 @@
 
                     <!-- Contador de Perfiles Restantes -->
                     <div class="cnt">
-                        Quedan {{ state.secadorasPila.length }} perfiles · Deslizá o pulsá para elegir
+                        Quedan {{ state.secadorasPila.length }} perfiles · Arrastrá la tarjeta o usá los botones
                     </div>
 
                     <!-- Botón CTA de Ejecución -->
@@ -285,6 +313,14 @@
                             <div class="calc-row total" style="font-size: 16px;">
                                 <span>Fondos limpios garantizados:</span>
                                 <span>USD {{ formatNumber(state.transaccionActual.retornoCliente) }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Pipeline de Decoradores Utilizado (GoF Decorator) -->
+                        <div class="decorator-pipeline" style="width: 100%;">
+                            <b style="color: var(--green); font-size: 11px; text-transform: uppercase;">Pipeline de Decoradores Aplicados:</b>
+                            <div v-for="dec in state.transaccionActual.decoradoresAplicados" :key="dec" class="decorator-item">
+                                {{ dec }}
                             </div>
                         </div>
 
@@ -431,6 +467,14 @@
                     >
                         Cobrar Comisiones de Lavado 💰
                     </button>
+
+                    <button
+                        class="btn no"
+                        style="margin-top: 6px;"
+                        @click="cancelarPyme"
+                    >
+                        Solicitar Baja de la Red Washed
+                    </button>
                 </div>
             </div>
 
@@ -489,6 +533,11 @@
                 const state = ref(fluxStore.getState());
                 const cuitSeleccionado = ref('');
 
+                // Estado de arrastre táctil / mouse (Swipe Gesture)
+                const dragX = ref(0);
+                const isDragging = ref(false);
+                let startX = 0;
+
                 let unsubscribe = null;
 
                 onMounted(() => {
@@ -514,6 +563,61 @@
                     return state.value.secadorasPila.length > 0 ? state.value.secadorasPila[0] : null;
                 });
 
+                // Estilos dinámicos para el arrastre
+                const cardTransformStyle = computed(() => {
+                    if (!isDragging.value && dragX.value === 0) return {};
+                    const rot = (dragX.value / 15);
+                    return {
+                        transform: `translate3d(${dragX.value}px, 0, 0) rotate(${rot}deg)`,
+                        transition: isDragging.value ? 'none' : 'transform 0.3s ease, opacity 0.3s ease',
+                        cursor: 'grabbing'
+                    };
+                });
+
+                const stampLikeOpacity = computed(() => {
+                    if (dragX.value <= 20) return 0;
+                    return Math.min(1, (dragX.value - 20) / 70);
+                });
+
+                const stampNopeOpacity = computed(() => {
+                    if (dragX.value >= -20) return 0;
+                    return Math.min(1, Math.abs(dragX.value + 20) / 70);
+                });
+
+                // Eventos de arrastre táctil / mouse
+                function iniciarArrastre(e) {
+                    if (state.value.estadoMockup === 'cargando' || !tarjetaActual.value) return;
+                    isDragging.value = true;
+                    startX = e.clientX;
+                }
+
+                function moverArrastre(e) {
+                    if (!isDragging.value) return;
+                    dragX.value = e.clientX - startX;
+                }
+
+                function finalizarArrastre() {
+                    if (!isDragging.value) return;
+                    isDragging.value = false;
+
+                    const umbral = 90;
+                    if (dragX.value > umbral) {
+                        dragX.value = 500; // Animar salida a la derecha
+                        setTimeout(() => {
+                            fluxActions.swipeElegir();
+                            dragX.value = 0;
+                        }, 180);
+                    } else if (dragX.value < -umbral) {
+                        dragX.value = -500; // Animar salida a la izquierda
+                        setTimeout(() => {
+                            fluxActions.swipeDescartar();
+                            dragX.value = 0;
+                        }, 180);
+                    } else {
+                        dragX.value = 0; // Volver al centro
+                    }
+                }
+
                 // Helpers de formato
                 function formatNumber(num) {
                     if (num === null || num === undefined) return '0';
@@ -527,7 +631,18 @@
                     return nombre.substring(0, 2).toUpperCase();
                 }
 
-                // Métodos que disparan acciones Flux
+                // Navegación
+                function volverPaso() {
+                    if (state.value.pestanaActual !== 'lavado') {
+                        fluxActions.cambiarPestana('lavado');
+                    } else if (state.value.pasoLavado === 2) {
+                        fluxActions.cambiarPasoLavado(1);
+                    } else if (state.value.pasoLavado === 3) {
+                        fluxActions.cambiarPasoLavado(1);
+                        fluxActions.cargarSecadoras();
+                    }
+                }
+
                 function cambiarPestana(pestana) {
                     fluxActions.cambiarPestana(pestana);
                 }
@@ -599,13 +714,29 @@
                     fluxActions.pagarPyme(state.value.pymeLogueada.cuit);
                 }
 
+                function cancelarPyme() {
+                    if (!state.value.pymeLogueada) return;
+                    fluxActions.cancelarPyme(state.value.pymeLogueada.cuit);
+                }
+
+                function ocultarToast() {
+                    fluxActions.ocultarToast();
+                }
+
                 return {
                     state,
                     cuitSeleccionado,
                     pozoNetoEstimado,
                     tarjetaActual,
+                    cardTransformStyle,
+                    stampLikeOpacity,
+                    stampNopeOpacity,
+                    iniciarArrastre,
+                    moverArrastre,
+                    finalizarArrastre,
                     formatNumber,
                     getInitials,
+                    volverPaso,
                     cambiarPestana,
                     onMontoChange,
                     onMetodoChange,
@@ -622,7 +753,9 @@
                     cambiarMembresia,
                     loginPyme,
                     logoutPyme,
-                    pagarPyme
+                    pagarPyme,
+                    cancelarPyme,
+                    ocultarToast
                 };
             }
         });

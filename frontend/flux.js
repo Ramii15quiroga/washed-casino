@@ -42,7 +42,12 @@ const WashedActionTypes = {
     // Portal PyME
     LOGIN_PYME_SUCCESS: 'LOGIN_PYME_SUCCESS',
     LOGOUT_PYME: 'LOGOUT_PYME',
-    PAGAR_PYME_SUCCESS: 'PAGAR_PYME_SUCCESS'
+    PAGAR_PYME_SUCCESS: 'PAGAR_PYME_SUCCESS',
+    CANCELAR_PYME_SUCCESS: 'CANCELAR_PYME_SUCCESS',
+
+    // Sistema de Notificaciones (Toasts)
+    MOSTRAR_TOAST: 'MOSTRAR_TOAST',
+    OCULTAR_TOAST: 'OCULTAR_TOAST'
 };
 
 // ==========================================
@@ -58,7 +63,7 @@ class WashedDispatcher {
     }
 
     dispatch(action) {
-        console.log(`[FLUX DISPATCHER] Accion despachada: ${action.type}`, action.payload || {});
+        console.log(`[FLUX DISPATCHER] ${action.type}`, action.payload || {});
         for (const cb of this._callbacks) {
             cb(action);
         }
@@ -75,7 +80,7 @@ class WashedStore {
         this._dispatcher = disp;
         this._listeners = [];
 
-        // Estado inicial
+        // Estado inicial inmutable
         this._state = {
             pestanaActual: 'lavado', // 'lavado' | 'historial' | 'membresia' | 'pyme'
             pasoLavado: 1, // 1: Cita financiera, 2: Swipe Secadoras, 3: Match completado
@@ -108,10 +113,16 @@ class WashedStore {
             // Portal PyME
             pymeLogueada: null,
             saldoPyme: null,
-            cargandoPyme: false
+            cargandoPyme: false,
+
+            // Sistema de Notificaciones Toast
+            toast: {
+                visible: false,
+                mensaje: '',
+                tipo: 'info' // 'info' | 'success' | 'warning' | 'error'
+            }
         };
 
-        // Registrar el Store en el Dispatcher
         this._dispatcher.register(this._handleAction.bind(this));
     }
 
@@ -132,7 +143,6 @@ class WashedStore {
         }
     }
 
-    // Reducer interno que procesa las acciones
     _handleAction(action) {
         switch (action.type) {
             case WashedActionTypes.CAMBIAR_PESTANA:
@@ -246,7 +256,6 @@ class WashedStore {
 
             case WashedActionTypes.EJECUTAR_LAVADO_ERROR:
                 this._state.ejecutandoLavado = false;
-                alert(action.payload || "Error al ejecutar el lavado.");
                 this._emitChange();
                 break;
 
@@ -287,6 +296,27 @@ class WashedStore {
                 this._emitChange();
                 break;
 
+            case WashedActionTypes.CANCELAR_PYME_SUCCESS:
+                if (this._state.pymeLogueada) {
+                    this._state.pymeLogueada.activa = 0;
+                }
+                this._emitChange();
+                break;
+
+            case WashedActionTypes.MOSTRAR_TOAST:
+                this._state.toast = {
+                    visible: true,
+                    mensaje: action.payload.mensaje,
+                    tipo: action.payload.tipo || 'info'
+                };
+                this._emitChange();
+                break;
+
+            case WashedActionTypes.OCULTAR_TOAST:
+                this._state.toast.visible = false;
+                this._emitChange();
+                break;
+
             default:
                 break;
         }
@@ -304,7 +334,7 @@ class WashedStore {
         const total = this._state.secadorasElegidas.reduce((sum, s) => sum + (parseFloat(s.capacidad_maxima) || 0), 0);
         this._state.capacidadElegidaTotal = total;
 
-        const pozoEstimado = this._state.montoLavado * 0.97; // Menos 3% de plataforma
+        const pozoEstimado = this._state.montoLavado * 0.97;
 
         if (this._state.secadorasPila.length === 0 && total < pozoEstimado) {
             this._state.estadoMockup = 'vacio';
@@ -323,7 +353,25 @@ const store = new WashedStore(dispatcher);
 // ==========================================
 // 4. ACTION CREATORS (Flux Actions)
 // ==========================================
+let toastTimeout = null;
+
 const WashedActions = {
+    mostrarToast(mensaje, tipo = 'info', duracionMs = 3500) {
+        if (toastTimeout) clearTimeout(toastTimeout);
+        dispatcher.dispatch({
+            type: WashedActionTypes.MOSTRAR_TOAST,
+            payload: { mensaje, tipo }
+        });
+        toastTimeout = setTimeout(() => {
+            dispatcher.dispatch({ type: WashedActionTypes.OCULTAR_TOAST });
+        }, duracionMs);
+    },
+
+    ocultarToast() {
+        if (toastTimeout) clearTimeout(toastTimeout);
+        dispatcher.dispatch({ type: WashedActionTypes.OCULTAR_TOAST });
+    },
+
     cambiarPestana(pestana) {
         dispatcher.dispatch({ type: WashedActionTypes.CAMBIAR_PESTANA, payload: pestana });
     },
@@ -341,7 +389,14 @@ const WashedActions = {
     },
 
     iniciarSwipe() {
+        const state = store.getState();
+        const tope = state.membresiaCliente.topeLavadoUsd || 500000;
+        if (state.montoLavado > tope) {
+            this.mostrarToast(`El monto excede el tope de tu membresía ${state.membresiaCliente.nivel} (USD ${tope.toLocaleString()}).`, 'warning');
+            return;
+        }
         dispatcher.dispatch({ type: WashedActionTypes.INICIAR_SWIPE });
+        this.mostrarToast("¡Buscando Secadoras compatibles para tu lavado!", "info");
     },
 
     async cargarSecadoras() {
@@ -353,23 +408,36 @@ const WashedActions = {
             dispatcher.dispatch({ type: WashedActionTypes.CARGAR_SECADORAS_SUCCESS, payload: pymes });
         } catch (err) {
             dispatcher.dispatch({ type: WashedActionTypes.CARGAR_SECADORAS_ERROR, payload: err.message });
+            this.mostrarToast("Error al conectar con el catálogo de secadoras.", "error");
         }
     },
 
     swipeElegir() {
-        dispatcher.dispatch({ type: WashedActionTypes.SWIPE_ELEGIR });
+        const state = store.getState();
+        if (state.secadorasPila.length > 0) {
+            const sec = state.secadorasPila[0];
+            dispatcher.dispatch({ type: WashedActionTypes.SWIPE_ELEGIR });
+            this.mostrarToast(`Match con ${sec.alias_publico || sec.nombre} (+USD ${Number(sec.capacidad_maxima).toLocaleString()})`, "success", 2000);
+        }
     },
 
     swipeDescartar() {
-        dispatcher.dispatch({ type: WashedActionTypes.SWIPE_DESCARTAR });
+        const state = store.getState();
+        if (state.secadorasPila.length > 0) {
+            const sec = state.secadorasPila[0];
+            dispatcher.dispatch({ type: WashedActionTypes.SWIPE_DESCARTAR });
+            this.mostrarToast(`Descartaste a ${sec.alias_publico || sec.nombre}`, "info", 1500);
+        }
     },
 
     swipeDeshacer() {
         dispatcher.dispatch({ type: WashedActionTypes.SWIPE_DESHACER });
+        this.mostrarToast("Acción deshecha. Perfil restaurado a la pila.", "info", 2000);
     },
 
     swipeReiniciarDescartadas() {
         dispatcher.dispatch({ type: WashedActionTypes.SWIPE_REINICIAR_DESCARTADAS });
+        this.mostrarToast("Pila de perfiles recargada con las descartadas.", "info");
     },
 
     setEstadoMockup(estado) {
@@ -396,8 +464,10 @@ const WashedActions = {
             if (!res.ok) throw new Error(data.error || "No se pudo procesar el lavado.");
 
             dispatcher.dispatch({ type: WashedActionTypes.EJECUTAR_LAVADO_SUCCESS, payload: data });
+            this.mostrarToast("🧺 ¡Lavado ejecutado exitosamente con la cadena de Decoradores!", "success", 4000);
         } catch (err) {
             dispatcher.dispatch({ type: WashedActionTypes.EJECUTAR_LAVADO_ERROR, payload: err.message });
+            this.mostrarToast(err.message, "error");
         }
     },
 
@@ -411,9 +481,9 @@ const WashedActions = {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Error al retirar.");
             dispatcher.dispatch({ type: WashedActionTypes.RETIRAR_FONDOS_SUCCESS, payload: data });
-            alert(`¡Fondos blanqueados y retirados con éxito! Monto: USD ${data.monto_retirado}`);
+            this.mostrarToast(`💸 ¡Fondos retirados con éxito! Acreditados USD ${Number(data.monto_retirado).toLocaleString()}`, "success", 4000);
         } catch (err) {
-            alert(err.message);
+            this.mostrarToast(err.message, "error");
         }
     },
 
@@ -437,9 +507,9 @@ const WashedActions = {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Error al cambiar membresía.");
             dispatcher.dispatch({ type: WashedActionTypes.CAMBIAR_MEMBRESIA_SUCCESS, payload: data.detallesPlan });
-            alert(`¡Membresía actualizada a ${nivel}! Límite: USD ${data.detallesPlan.topeLavadoUsd}`);
+            this.mostrarToast(`👑 ¡Membresía actualizada a ${nivel}! Límite: USD ${Number(data.detallesPlan.topeLavadoUsd).toLocaleString()}`, "success", 3500);
         } catch (err) {
-            alert(err.message);
+            this.mostrarToast(err.message, "error");
         }
     },
 
@@ -457,13 +527,15 @@ const WashedActions = {
                 type: WashedActionTypes.LOGIN_PYME_SUCCESS,
                 payload: { pyme, saldo }
             });
+            this.mostrarToast(`🏢 Conectado como ${pyme.alias_publico || pyme.nombre}`, "info", 2500);
         } catch (err) {
-            alert(err.message);
+            this.mostrarToast(err.message, "error");
         }
     },
 
     logoutPyme() {
         dispatcher.dispatch({ type: WashedActionTypes.LOGOUT_PYME });
+        this.mostrarToast("Sesión de la Secadora cerrada.", "info");
     },
 
     async pagarPyme(cuit) {
@@ -476,9 +548,25 @@ const WashedActions = {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Error al liquidar cobros.");
             dispatcher.dispatch({ type: WashedActionTypes.PAGAR_PYME_SUCCESS });
-            alert(`¡Cobro liquidado! ${data.mensaje}`);
+            this.mostrarToast(`💰 ${data.mensaje}`, "success", 3500);
         } catch (err) {
-            alert(err.message);
+            this.mostrarToast(err.message, "error");
+        }
+    },
+
+    async cancelarPyme(cuit) {
+        try {
+            const res = await fetch('/api/membresias/cancelar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cuit })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "No se puede cancelar la membresía.");
+            dispatcher.dispatch({ type: WashedActionTypes.CANCELAR_PYME_SUCCESS });
+            this.mostrarToast(`✅ Suscripción de Secadora cancelada correctamente.`, "success", 3500);
+        } catch (err) {
+            this.mostrarToast(`❌ ${err.message}`, "error", 4500);
         }
     }
 };
