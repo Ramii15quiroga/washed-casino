@@ -11,8 +11,10 @@ Thumbs.db
 # Variables de entorno
 .env
 
-# Logs
+# Logs y temporales
 *.log
+*.bkp
+.$*
 
 # Material de apoyo externo, apuntes de cátedra y scripts auxiliares
 documentacion_y_material_apoyo/
