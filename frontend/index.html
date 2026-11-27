@@ -46,7 +46,9 @@
                     <span v-if="state.pestanaActual === 'lavado' && state.pasoLavado === 1">Tu Cita Financiera</span>
                     <span v-else-if="state.pestanaActual === 'lavado' && state.pasoLavado === 2">Elegir Secadoras</span>
                     <span v-else-if="state.pestanaActual === 'lavado' && state.pasoLavado === 3">¡Match de Lavado!</span>
-                    <span v-else-if="state.pestanaActual === 'historial'">Mis Operaciones</span>
+                    <span v-else-if="state.pestanaActual === 'chats' && !chatActivo">Matches & Chats</span>
+                    <span v-else-if="state.pestanaActual === 'chats' && chatActivo">{{ chatActivo.alias }}</span>
+                    <span v-else-if="state.pestanaActual === 'notificaciones'">Notificaciones & Historial</span>
                     <span v-else-if="state.pestanaActual === 'membresia'">Planes & Privilegios</span>
                     <span v-else-if="state.pestanaActual === 'pyme'">Portal Secadoras</span>
                 </div>
@@ -363,27 +365,169 @@
             </template>
 
             <!-- ======================================================== -->
-            <!-- PESTAÑA 2: HISTORIAL / OPERACIONES                       -->
+            <!-- PESTAÑA 2: CHATS & CONVERSACIONES (ESTILO TINDER)        -->
             <!-- ======================================================== -->
-            <div v-else-if="state.pestanaActual === 'historial'" class="view-content">
-                <h3 style="font-size: 18px; font-weight: 800; color: var(--cy);">Tus Transacciones Anónimas</h3>
-                <p style="color: var(--mut); font-size: 13px;">Registros protegidos con hash criptográfico SHA-256.</p>
+            <div v-else-if="state.pestanaActual === 'chats'" class="view-content" style="padding-bottom: 20px;">
+                
+                <!-- LISTA DE CHATS Y NUEVOS MATCHES -->
+                <template v-if="!chatActivo">
+                    <h3 style="font-size: 18px; font-weight: 800; color: var(--cy);">Tus Matches & Conexiones</h3>
+                    <p style="color: var(--mut); font-size: 13px;">Conversaciones directas con tus secadoras aliadas.</p>
 
-                <div v-if="state.historialTransacciones.length === 0" style="text-align: center; padding: 40px 0; color: var(--mut);">
-                    <div style="font-size: 36px; margin-bottom: 8px;">📭</div>
-                    No hay transacciones registradas todavía.
+                    <!-- Carrusel Horizontal de Nuevos Matches -->
+                    <div style="margin-top: 10px;">
+                        <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--mut);">Nuevos Matches 🔥</span>
+                        <div class="matches-tray">
+                            <div
+                                v-for="c in state.chats"
+                                :key="'tray-' + c.id"
+                                class="match-avatar-pill"
+                                @click="abrirChat(c.id)"
+                            >
+                                <div class="match-ring">
+                                    <div class="match-ring-inner">
+                                        {{ c.avatar || '🧺' }}
+                                    </div>
+                                    <span v-if="c.online" class="online-dot"></span>
+                                </div>
+                                <span class="match-name-label">{{ c.alias.split(' ')[0] }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Conversaciones -->
+                    <div style="margin-top: 14px;">
+                        <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--mut);">Mensajes Recientes</span>
+                        <div class="chats-list" style="margin-top: 8px;">
+                            <div
+                                v-for="c in state.chats"
+                                :key="c.id"
+                                class="chat-card"
+                                @click="abrirChat(c.id)"
+                            >
+                                <div class="chat-avatar-box" :class="{ online: c.online }">
+                                    {{ c.avatar || '🧺' }}
+                                </div>
+                                <div class="chat-body">
+                                    <div class="chat-top-row">
+                                        <b class="chat-alias">{{ c.alias }}</b>
+                                        <span class="chat-time">{{ c.hora }}</span>
+                                    </div>
+                                    <div class="chat-bottom-row">
+                                        <span class="chat-preview">{{ c.ultimoMensaje }}</span>
+                                        <span v-if="c.noLeidos > 0" class="chat-unread-badge">{{ c.noLeidos }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- VISTA DE CHAT ACTIVO -->
+                <template v-else>
+                    <div class="chat-conversation-view">
+                        <!-- Barra superior del chat -->
+                        <div class="chat-top-bar">
+                            <div class="chat-header-info">
+                                <button class="btn undo" style="padding: 0 10px; height: 32px; font-size: 14px;" @click="cerrarChat">← Volver</button>
+                                <div class="chat-avatar-box" style="width: 38px; height: 38px; font-size: 18px;" :class="{ online: chatActivo.online }">
+                                    {{ chatActivo.avatar || '🧺' }}
+                                </div>
+                                <div>
+                                    <b style="font-size: 14px; color: var(--txt); display: block;">{{ chatActivo.alias }}</b>
+                                    <small style="color: var(--green); font-size: 11px;">● En línea</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Historial de Mensajes -->
+                        <div class="chat-messages-container" id="chatMessages">
+                            <div
+                                v-for="msg in chatActivo.mensajes"
+                                :key="msg.id"
+                                class="msg-row"
+                                :class="msg.emisor === 'cliente' ? 'outgoing' : 'incoming'"
+                            >
+                                <div class="msg-bubble">
+                                    {{ msg.texto }}
+                                </div>
+                                <span class="msg-time">{{ msg.hora }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Chips de Respuestas Rápidas -->
+                        <div class="quick-chips-row">
+                            <button class="quick-chip" @click="enviarChip('¿Cuándo sale la factura? 📄')">¿Cuándo sale la factura? 📄</button>
+                            <button class="quick-chip" @click="enviarChip('Confirmame capacidad disponible 🧺')">Confirmame capacidad 🧺</button>
+                            <button class="quick-chip" @click="enviarChip('Todo en orden socio 👍')">Todo en orden 👍</button>
+                        </div>
+
+                        <!-- Input Bar -->
+                        <div class="chat-input-bar">
+                            <input
+                                type="text"
+                                class="chat-input-field"
+                                placeholder="Escribe un mensaje anónimo..."
+                                v-model="mensajeTexto"
+                                @keyup.enter="enviarMensaje"
+                            />
+                            <button class="chat-send-btn" @click="enviarMensaje">➤</button>
+                        </div>
+                    </div>
+                </template>
+
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- PESTAÑA 3: NOTIFICACIONES & HISTORIAL CRIPTOGRÁFICO      -->
+            <!-- ======================================================== -->
+            <div v-else-if="state.pestanaActual === 'notificaciones'" class="view-content">
+                <h3 style="font-size: 18px; font-weight: 800; color: var(--cy);">Notificaciones & Actividad</h3>
+                <p style="color: var(--mut); font-size: 13px;">Eventos del sistema y registros protegidos con SHA-256.</p>
+
+                <!-- Avisos Recientes -->
+                <div style="margin-top: 10px;">
+                    <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--mut);">Avisos del Sistema</span>
+                    <div class="notis-container" style="margin-top: 8px;">
+                        <div v-for="n in state.notificaciones" :key="n.id" class="noti-card">
+                            <div class="noti-icon-box">{{ n.icono }}</div>
+                            <div class="noti-content">
+                                <b>{{ n.titulo }}</b>
+                                <p>{{ n.desc }}</p>
+                                <span class="noti-time">{{ n.hora }}</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div v-for="tx in state.historialTransacciones" :key="tx.transaccionId" class="wash-config-card" style="padding: 14px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <b style="color: var(--am); font-family: monospace;">{{ tx.transaccionId }}</b>
-                        <span class="badge plus">{{ tx.estado === 'retirado' ? 'Retirado' : 'Blanqueado' }}</span>
+                <!-- Historial de Transacciones Anónimas -->
+                <div style="margin-top: 20px;">
+                    <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--mut);">Transacciones Criptográficas</span>
+
+                    <div v-if="state.historialTransacciones.length === 0" style="text-align: center; padding: 25px 0; color: var(--mut);">
+                        <div style="font-size: 32px; margin-bottom: 6px;">📭</div>
+                        No hay transacciones registradas todavía.
                     </div>
-                    <div style="font-size: 13px; color: var(--mut);">
-                        Monto Original: USD {{ formatNumber(tx.montoOriginal) }} | Retorno: USD {{ formatNumber(tx.retornoCliente) }}
-                    </div>
-                    <div style="font-size: 11px; color: var(--mut); word-break: break-all;">
-                        Hash: {{ tx.hashAnonimo }}
+
+                    <div v-for="tx in state.historialTransacciones" :key="tx.transaccionId" class="wash-config-card" style="padding: 14px; margin-top: 8px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <b style="color: var(--am); font-family: monospace;">{{ tx.transaccionId }}</b>
+                            <span class="badge" :class="tx.estado === 'retirado' ? 'plus' : 'prem'">{{ tx.estado === 'retirado' ? 'Retirado ✓' : 'Blanqueado' }}</span>
+                        </div>
+                        <div style="font-size: 13px; color: var(--txt); margin-top: 4px;">
+                            Monto: <b>USD {{ formatNumber(tx.montoOriginal) }}</b> | Retorno: <b style="color: var(--green);">USD {{ formatNumber(tx.retornoCliente) }}</b>
+                        </div>
+                        <div style="font-size: 11px; color: var(--mut); word-break: break-all; margin-top: 4px;">
+                            Hash SHA-256: {{ tx.hashAnonimo }}
+                        </div>
+                        <button
+                            v-if="tx.estado !== 'retirado'"
+                            class="btn prim"
+                            style="margin-top: 8px; width: 100%; height: 36px;"
+                            @click="retirarFondos(tx.transaccionId)"
+                        >
+                            Retirar Fondos Blanqueados 💸
+                        </button>
                     </div>
                 </div>
             </div>
@@ -479,7 +623,7 @@
             </div>
 
             <!-- ======================================================== -->
-            <!-- BOTTOM NAVIGATION BAR (ESTILO TINDER)                    -->
+            <!-- BOTTOM NAVIGATION BAR (5 PESTAÑAS ESTILO TINDER)         -->
             <!-- ======================================================== -->
             <div class="bottom-nav">
                 <button
@@ -492,11 +636,20 @@
                 </button>
                 <button
                     class="nav-item"
-                    :class="{ active: state.pestanaActual === 'historial' }"
-                    @click="cambiarPestana('historial')"
+                    :class="{ active: state.pestanaActual === 'chats' }"
+                    @click="cambiarPestana('chats')"
                 >
                     <span class="icon">💬</span>
                     <span>Chats</span>
+                    <span v-if="totalNoLeidos > 0" class="nav-badge">{{ totalNoLeidos }}</span>
+                </button>
+                <button
+                    class="nav-item"
+                    :class="{ active: state.pestanaActual === 'notificaciones' }"
+                    @click="cambiarPestana('notificaciones')"
+                >
+                    <span class="icon">🔔</span>
+                    <span>Notis</span>
                 </button>
                 <button
                     class="nav-item"
@@ -532,6 +685,7 @@
 
                 const state = ref(fluxStore.getState());
                 const cuitSeleccionado = ref('');
+                const mensajeTexto = ref('');
 
                 // Estado de arrastre táctil / mouse (Swipe Gesture)
                 const dragX = ref(0);
@@ -561,6 +715,14 @@
 
                 const tarjetaActual = computed(() => {
                     return state.value.secadorasPila.length > 0 ? state.value.secadorasPila[0] : null;
+                });
+
+                const totalNoLeidos = computed(() => {
+                    return state.value.chats ? state.value.chats.reduce((acc, c) => acc + (c.noLeidos || 0), 0) : 0;
+                });
+
+                const chatActivo = computed(() => {
+                    return state.value.chats ? state.value.chats.find(c => c.id === state.value.chatActivoId) : null;
                 });
 
                 // Estilos dinámicos para el arrastre
@@ -723,9 +885,47 @@
                     fluxActions.ocultarToast();
                 }
 
+                function abrirChat(chatId) {
+                    fluxActions.abrirChat(chatId);
+                    setTimeout(() => {
+                        const el = document.getElementById('chatMessages');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    }, 50);
+                }
+
+                function cerrarChat() {
+                    fluxActions.cerrarChat();
+                }
+
+                function enviarMensaje() {
+                    if (!mensajeTexto.value || !mensajeTexto.value.trim() || !chatActivo.value) return;
+                    fluxActions.enviarMensajeChat(chatActivo.value.id, mensajeTexto.value);
+                    mensajeTexto.value = '';
+                    setTimeout(() => {
+                        const el = document.getElementById('chatMessages');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    }, 100);
+                }
+
+                function enviarChip(texto) {
+                    if (!chatActivo.value) return;
+                    fluxActions.enviarMensajeChat(chatActivo.value.id, texto);
+                    setTimeout(() => {
+                        const el = document.getElementById('chatMessages');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    }, 100);
+                }
+
                 return {
                     state,
                     cuitSeleccionado,
+                    mensajeTexto,
+                    totalNoLeidos,
+                    chatActivo,
+                    abrirChat,
+                    cerrarChat,
+                    enviarMensaje,
+                    enviarChip,
                     pozoNetoEstimado,
                     tarjetaActual,
                     cardTransformStyle,

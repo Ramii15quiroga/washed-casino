@@ -39,6 +39,12 @@ const WashedActionTypes = {
     CARGAR_PLANES_SUCCESS: 'CARGAR_PLANES_SUCCESS',
     CAMBIAR_MEMBRESIA_SUCCESS: 'CAMBIAR_MEMBRESIA_SUCCESS',
 
+    // Chats Tinder
+    ABRIR_CHAT: 'ABRIR_CHAT',
+    CERRAR_CHAT: 'CERRAR_CHAT',
+    ENVIAR_MENSAJE_CHAT: 'ENVIAR_MENSAJE_CHAT',
+    RECIBIR_MENSAJE_CHAT: 'RECIBIR_MENSAJE_CHAT',
+
     // Portal PyME
     LOGIN_PYME_SUCCESS: 'LOGIN_PYME_SUCCESS',
     LOGOUT_PYME: 'LOGOUT_PYME',
@@ -82,7 +88,7 @@ class WashedStore {
 
         // Estado inicial inmutable
         this._state = {
-            pestanaActual: 'lavado', // 'lavado' | 'historial' | 'membresia' | 'pyme'
+            pestanaActual: 'lavado', // 'lavado' | 'chats' | 'notificaciones' | 'membresia' | 'pyme'
             pasoLavado: 1, // 1: Cita financiera, 2: Swipe Secadoras, 3: Match completado
 
             // Paso 1
@@ -105,6 +111,68 @@ class WashedStore {
             ejecutandoLavado: false,
             transaccionActual: null,
             historialTransacciones: [],
+
+            // Chats Tinder con Secadoras
+            chatActivoId: null,
+            chats: [
+                {
+                    id: 'chat-1',
+                    pymeId: 1,
+                    alias: 'Burbuja Misteriosa #15',
+                    rubro: 'Servicios de Lavado Automático',
+                    avatar: '🏢',
+                    foto: 'https://images.unsplash.com/photo-1545173168-9f1947eebb7f?w=150',
+                    online: true,
+                    noLeidos: 1,
+                    ultimoMensaje: '¡Hicimos Match! Factura y capacidad listas para tu lote 🔥',
+                    hora: '14:28',
+                    mensajes: [
+                        { id: 1, emisor: 'secadora', texto: '¡Hola socio! Vimos que nos diste Match para tu lote de lavado 🔥', hora: '14:25' },
+                        { id: 2, emisor: 'secadora', texto: 'Tenemos capacidad operativa disponible para procesar tus fondos de manera legal.', hora: '14:26' },
+                        { id: 3, emisor: 'cliente', texto: 'Excelente, ¿cuándo estarían listos los comprobantes?', hora: '14:27' },
+                        { id: 4, emisor: 'secadora', texto: '¡Hicimos Match! Factura y capacidad listas para tu lote 🔥', hora: '14:28' }
+                    ]
+                },
+                {
+                    id: 'chat-2',
+                    pymeId: 2,
+                    alias: 'Textil Sanitario #88',
+                    rubro: 'Sanitización y Esterilización',
+                    avatar: '👔',
+                    foto: 'https://images.unsplash.com/photo-1517677208171-0bc6725a3e60?w=150',
+                    online: true,
+                    noLeidos: 0,
+                    ultimoMensaje: 'Tu retorno fue asignado al 100% de la cuota acordada.',
+                    hora: '13:10',
+                    mensajes: [
+                        { id: 1, emisor: 'secadora', texto: 'Hola socio. Operación textil aprobada y justificada comercialmente.', hora: '13:05' },
+                        { id: 2, emisor: 'secadora', texto: 'Tu retorno fue asignado al 100% de la cuota acordada.', hora: '13:10' }
+                    ]
+                },
+                {
+                    id: 'chat-3',
+                    pymeId: 3,
+                    alias: 'Lavandería Central #07',
+                    rubro: 'Tintorería y Secado Rápido',
+                    avatar: '🧺',
+                    foto: 'https://images.unsplash.com/photo-1582735689369-4fe89db7114c?w=150',
+                    online: false,
+                    noLeidos: 0,
+                    ultimoMensaje: 'Plazo en curso. Gracias por elegirnos.',
+                    hora: 'Ayer',
+                    mensajes: [
+                        { id: 1, emisor: 'secadora', texto: 'Hola. El ciclo de blanqueo comenzó exitosamente.', hora: 'Ayer' },
+                        { id: 2, emisor: 'secadora', texto: 'Plazo en curso. Gracias por elegirnos.', hora: 'Ayer' }
+                    ]
+                }
+            ],
+
+            // Notificaciones del Sistema
+            notificaciones: [
+                { id: 1, tipo: 'match', titulo: '¡Nuevo Match en la red!', desc: 'Hiciste match con secadoras de alta capacidad.', hora: 'Hace 5 min', icono: '🔥' },
+                { id: 2, tipo: 'seguridad', titulo: 'Anonimato Garantizado', desc: 'Tu última operación fue anonimizada mediante SHA-256.', hora: 'Hace 25 min', icono: '🛡️' },
+                { id: 3, tipo: 'vip', titulo: 'Beneficio Nivel Activo', desc: 'Tenés prioridad de asignación y comisiones optimizadas.', hora: 'Hoy', icono: '👑' }
+            ],
 
             // Membresía
             planesMembresia: [],
@@ -251,6 +319,57 @@ class WashedStore {
                 this._state.transaccionActual = action.payload;
                 this._state.historialTransacciones.unshift(action.payload);
                 this._state.pasoLavado = 3;
+
+                // Añadir secadoras matcheadas a los chats
+                if (action.payload.secadorasAsignadas && action.payload.secadorasAsignadas.length > 0) {
+                    const ahora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+                    action.payload.secadorasAsignadas.forEach(sec => {
+                        const chatId = `chat-sec-${sec.pymeId}`;
+                        let existente = this._state.chats.find(c => c.id === chatId || c.pymeId === sec.pymeId);
+                        if (!existente) {
+                            this._state.chats.unshift({
+                                id: chatId,
+                                pymeId: sec.pymeId,
+                                alias: sec.aliasPublico || `Secadora #${sec.pymeId}`,
+                                rubro: 'Servicios Industriales Washed',
+                                avatar: '🧺',
+                                online: true,
+                                noLeidos: 1,
+                                ultimoMensaje: `¡Match en Tx#${action.payload.transaccionId}! Cuota en proceso 🔥`,
+                                hora: ahora,
+                                mensajes: [
+                                    {
+                                        id: Date.now() + Math.random(),
+                                        emisor: 'secadora',
+                                        texto: `¡Hicimos Match! 🔥 Recibimos tu asignación de fondos por USD ${(sec.montoAsignado || 0).toLocaleString('es-AR')}. Capacidad operativa reservada.`,
+                                        hora: ahora
+                                    }
+                                ]
+                            });
+                        } else {
+                            existente.mensajes.push({
+                                id: Date.now() + Math.random(),
+                                emisor: 'secadora',
+                                texto: `¡Nueva operación matcheada! Asignamos USD ${(sec.montoAsignado || 0).toLocaleString('es-AR')} con plazo de ${sec.plazoMeses || 3} meses.`,
+                                hora: ahora
+                            });
+                            existente.ultimoMensaje = `¡Nuevo Match! Asignación en proceso 🔥`;
+                            existente.hora = ahora;
+                            existente.noLeidos = (existente.noLeidos || 0) + 1;
+                        }
+                    });
+                }
+
+                // Añadir notificación de sistema
+                this._state.notificaciones.unshift({
+                    id: Date.now(),
+                    tipo: 'match',
+                    titulo: `Operación ${action.payload.transaccionId} sellada`,
+                    desc: `Se asignaron USD ${(action.payload.montoOriginal || 0).toLocaleString('es-AR')} a ${action.payload.secadorasAsignadas ? action.payload.secadorasAsignadas.length : 0} secadora(s).`,
+                    hora: 'Recién',
+                    icono: '💸'
+                });
+
                 this._emitChange();
                 break;
 
@@ -263,8 +382,67 @@ class WashedStore {
                 if (this._state.transaccionActual) {
                     this._state.transaccionActual.estado = 'retirado';
                 }
+                this._state.notificaciones.unshift({
+                    id: Date.now(),
+                    tipo: 'retiro',
+                    titulo: 'Fondos Blanqueados Retirados',
+                    desc: 'El retorno limpio fue transferido a tu cuenta bancaria justificada.',
+                    hora: 'Recién',
+                    icono: '✅'
+                });
                 this._emitChange();
                 break;
+
+            case WashedActionTypes.ABRIR_CHAT:
+                this._state.chatActivoId = action.payload;
+                const chatAbierto = this._state.chats.find(c => c.id === action.payload);
+                if (chatAbierto) chatAbierto.noLeidos = 0;
+                this._emitChange();
+                break;
+
+            case WashedActionTypes.CERRAR_CHAT:
+                this._state.chatActivoId = null;
+                this._emitChange();
+                break;
+
+            case WashedActionTypes.ENVIAR_MENSAJE_CHAT: {
+                const { chatId, texto } = action.payload;
+                const chat = this._state.chats.find(c => c.id === chatId);
+                if (chat) {
+                    const ahora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+                    chat.mensajes.push({
+                        id: Date.now(),
+                        emisor: 'cliente',
+                        texto,
+                        hora: ahora
+                    });
+                    chat.ultimoMensaje = texto;
+                    chat.hora = ahora;
+                }
+                this._emitChange();
+                break;
+            }
+
+            case WashedActionTypes.RECIBIR_MENSAJE_CHAT: {
+                const { chatId, texto } = action.payload;
+                const chat = this._state.chats.find(c => c.id === chatId);
+                if (chat) {
+                    const ahora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+                    chat.mensajes.push({
+                        id: Date.now(),
+                        emisor: 'secadora',
+                        texto,
+                        hora: ahora
+                    });
+                    chat.ultimoMensaje = texto;
+                    chat.hora = ahora;
+                    if (this._state.chatActivoId !== chatId) {
+                        chat.noLeidos = (chat.noLeidos || 0) + 1;
+                    }
+                }
+                this._emitChange();
+                break;
+            }
 
             case WashedActionTypes.CARGAR_PLANES_SUCCESS:
                 this._state.planesMembresia = action.payload;
@@ -572,6 +750,40 @@ const WashedActions = {
         } catch (err) {
             this.mostrarToast(`❌ ${err.message}`, "error", 4500);
         }
+    },
+
+    // Gestión de Chats y Conversaciones Tinder
+    abrirChat(chatId) {
+        dispatcher.dispatch({ type: WashedActionTypes.ABRIR_CHAT, payload: chatId });
+    },
+
+    cerrarChat() {
+        dispatcher.dispatch({ type: WashedActionTypes.CERRAR_CHAT });
+    },
+
+    enviarMensajeChat(chatId, texto) {
+        if (!texto || !texto.trim()) return;
+        const textoLimpio = texto.trim();
+        dispatcher.dispatch({
+            type: WashedActionTypes.ENVIAR_MENSAJE_CHAT,
+            payload: { chatId, texto: textoLimpio }
+        });
+
+        // Respuestas inteligentes automáticas de la Secadora
+        const respuestas = [
+            "Recibido socio, tus comprobantes fiscales y contratos comerciales están en orden 🧺",
+            "Capacidad operativa confirmada al 100%. Te mantenemos informado del avance contable 👍",
+            "Todo listo. La factura de servicios ya fue generada para respaldar los fondos 💼",
+            "Perfecto. Cuando termine el plazo el retorno limpio estará disponible en tu pozo 💰",
+            "¡Excelente! Trabajando a plena carga para cumplir los tiempos pactados 🔥"
+        ];
+        const respuesta = respuestas[Math.floor(Math.random() * respuestas.length)];
+        setTimeout(() => {
+            dispatcher.dispatch({
+                type: WashedActionTypes.RECIBIR_MENSAJE_CHAT,
+                payload: { chatId, texto: respuesta }
+            });
+        }, 800);
     }
 };
 

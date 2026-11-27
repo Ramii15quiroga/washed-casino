@@ -898,3 +898,422 @@ body {
     color: var(--green);
     font-weight: 900;
 }
+
+/* ======================================================== */
+/* BADGES Y COMPONENTES DE CHATS & NOTIFICACIONES           */
+/* ======================================================== */
+.nav-item {
+    position: relative;
+}
+
+.nav-badge {
+    position: absolute;
+    top: -2px;
+    right: 14px;
+    background: var(--rd);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    box-shadow: 0 0 8px rgba(233, 69, 96, 0.6);
+}
+
+/* Matches Tray Horizontal (Estilo Tinder) */
+.matches-tray {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 6px 2px 14px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.matches-tray::-webkit-scrollbar {
+    display: none;
+}
+
+.match-avatar-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+    width: 68px;
+}
+
+.match-ring {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(135deg, var(--cy), #ff758c, var(--am));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+    position: relative;
+}
+
+.match-ring-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #0f1429;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    border: 2px solid #0a0e1f;
+}
+
+.match-ring .online-dot {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 2px solid #0a0e1f;
+}
+
+.match-name-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--txt);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+/* Lista de Chats */
+.chats-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chat-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #12172e;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+    text-align: left;
+}
+
+.chat-card:hover {
+    border-color: rgba(0, 240, 255, 0.4);
+    transform: translateY(-1px);
+}
+
+.chat-avatar-box {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #1a203f;
+    border: 1.5px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.chat-avatar-box.online::after {
+    content: '';
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 2px solid #12172e;
+}
+
+.chat-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.chat-alias {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--txt);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-time {
+    font-size: 11px;
+    color: var(--mut);
+    flex-shrink: 0;
+}
+
+.chat-bottom-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.chat-preview {
+    font-size: 12px;
+    color: var(--mut);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-unread-badge {
+    background: var(--cy);
+    color: #00222a;
+    font-size: 10px;
+    font-weight: 900;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    flex-shrink: 0;
+}
+
+/* ======================================================== */
+/* VISTA DE CONVERSACIÓN ACTIVA (ESTILO TINDER CHAT)         */
+/* ======================================================== */
+.chat-conversation-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.chat-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 10px;
+}
+
+.chat-header-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.chat-messages-container {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 4px 16px;
+    min-height: 280px;
+    max-height: 380px;
+}
+
+.msg-row {
+    display: flex;
+    flex-direction: column;
+    max-width: 82%;
+}
+
+.msg-row.incoming {
+    align-self: flex-start;
+}
+
+.msg-row.outgoing {
+    align-self: flex-end;
+}
+
+.msg-bubble {
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.msg-row.incoming .msg-bubble {
+    background: #181e3a;
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+}
+
+.msg-row.outgoing .msg-bubble {
+    background: linear-gradient(135deg, #008891, var(--cy));
+    color: #03141a;
+    font-weight: 600;
+    border-bottom-right-radius: 4px;
+}
+
+.msg-time {
+    font-size: 10px;
+    color: var(--mut);
+    margin-top: 3px;
+    padding: 0 4px;
+}
+
+.msg-row.outgoing .msg-time {
+    text-align: right;
+}
+
+/* Chips de respuestas rápidas */
+.quick-chips-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 6px 0;
+    scrollbar-width: none;
+}
+
+.quick-chips-row::-webkit-scrollbar {
+    display: none;
+}
+
+.quick-chip {
+    background: #151b36;
+    border: 1px solid rgba(0, 240, 255, 0.25);
+    color: var(--cy);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.quick-chip:hover {
+    background: rgba(0, 240, 255, 0.15);
+}
+
+/* Barra de Input de Chat */
+.chat-input-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.chat-input-field {
+    flex: 1;
+    background: #0b0f21;
+    border: 1px solid var(--line);
+    color: var(--txt);
+    padding: 10px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    outline: none;
+}
+
+.chat-input-field:focus {
+    border-color: var(--cy);
+}
+
+.chat-send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--cy);
+    border: none;
+    color: #00222a;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-weight: 900;
+    flex-shrink: 0;
+    transition: transform 0.1s;
+}
+
+.chat-send-btn:hover {
+    transform: scale(1.05);
+}
+
+/* ======================================================== */
+/* NOTIFICACIONES & HISTORIAL DEL SISTEMA                   */
+/* ======================================================== */
+.notis-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.noti-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: #12172e;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    text-align: left;
+}
+
+.noti-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #1b2142;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.noti-content {
+    flex: 1;
+}
+
+.noti-content b {
+    display: block;
+    font-size: 13px;
+    color: var(--txt);
+    margin-bottom: 2px;
+}
+
+.noti-content p {
+    font-size: 12px;
+    color: var(--mut);
+    margin: 0;
+    line-height: 1.35;
+}
+
+.noti-time {
+    font-size: 10px;
+    color: var(--mut);
+    margin-top: 4px;
+    display: block;
+}
