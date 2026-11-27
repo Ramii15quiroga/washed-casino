@@ -118,8 +118,8 @@
         <mxCell id="Transaccion" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#3b1424;strokeColor=#e94560;strokeWidth=1.5;verticalAlign=top;spacingTop=6;spacingLeft=8;spacingRight=8;spacingBottom=6;shadow=1;" value="&lt;div style=&#39;text-align:center; padding:2px;&#39;&gt;&lt;span style=&#39;font-size:9px; color:#8fa1cf; font-style:italic;&#39;&gt;«Entity»&lt;/span&gt;&lt;br/&gt;&lt;b style=&#39;font-size:13px; color:#ffffff;&#39;&gt;Transaccion&lt;/b&gt;&lt;/div&gt;&lt;hr style=&#39;border:0; border-top:1px solid #e94560; margin:3px 0;&#39;/&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ transaccion_id (PK, Tx#)&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ pozo: REAL&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ retorno_cliente: REAL&lt;/div&gt;" vertex="1">
           <mxGeometry height="110" width="190" x="600" y="620" as="geometry" />
         </mxCell>
-        <mxCell id="Asignacion" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#3b1424;strokeColor=#e94560;strokeWidth=1.5;verticalAlign=top;spacingTop=6;spacingLeft=8;spacingRight=8;spacingBottom=6;shadow=1;" value="&lt;div style=&#39;text-align:center; padding:2px;&#39;&gt;&lt;span style=&#39;font-size:9px; color:#8fa1cf; font-style:italic;&#39;&gt;«Entity»&lt;/span&gt;&lt;br/&gt;&lt;b style=&#39;font-size:13px; color:#ffffff;&#39;&gt;Asignacion&lt;/b&gt;&lt;/div&gt;&lt;hr style=&#39;border:0; border-top:1px solid #e94560; margin:3px 0;&#39;/&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ id (PK)&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ monto_asignado: REAL&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ retorno_pyme: REAL&lt;/div&gt;" vertex="1">
-          <mxGeometry height="110" width="180" x="910" y="620" as="geometry" />
+        <mxCell id="Asignacion" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#3b1424;strokeColor=#e94560;strokeWidth=1.5;verticalAlign=top;spacingTop=6;spacingLeft=8;spacingRight=8;spacingBottom=6;shadow=1;" value="&lt;div style=&#39;text-align:center; padding:2px;&#39;&gt;&lt;span style=&#39;font-size:9px; color:#8fa1cf; font-style:italic;&#39;&gt;«Entity»&lt;/span&gt;&lt;br/&gt;&lt;b style=&#39;font-size:13px; color:#ffffff;&#39;&gt;Asignacion&lt;/b&gt;&lt;/div&gt;&lt;hr style=&#39;border:0; border-top:1px solid #e94560; margin:3px 0;&#39;/&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ id (PK)&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ transaccion_id (FK)&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ pyme_id (FK)&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ monto_asignado: REAL&lt;/div&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;+ retorno_pyme: REAL&lt;/div&gt;" vertex="1">
+          <mxGeometry height="125" width="180" x="910" y="612" as="geometry" />
         </mxCell>
         <mxCell id="e_rep_pymesrepo" edge="1" parent="1" source="RepartoService" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=0;startArrow=diamond;startFill=0;endArrow=classic;strokeColor=#e94560;strokeWidth=1.5;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="PymesRepository" value="◇ inyecta">
           <mxGeometry relative="1" x="0.4411" as="geometry">
@@ -140,6 +140,36 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="e_comp_tx_asig" edge="1" parent="1" source="Transaccion" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=0;startArrow=diamond;startFill=1;endArrow=classic;strokeColor=#e94560;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="Asignacion" value="◆ compone 1..*">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rep_tx" edge="1" parent="1" source="RepartoService" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=1;endArrow=open;strokeColor=#00e676;strokeWidth=1.5;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="Transaccion" value="«crea y registra»">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="304" y="500" />
+              <mxPoint x="695" y="500" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_asigrepo_asig" edge="1" parent="1" source="AsignacionesRepository" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=1;endArrow=open;strokeColor=#e94560;strokeWidth=1.5;exitX=0.8;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="Asignacion" value="«gestiona»">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="514" y="580" />
+              <mxPoint x="1000" y="580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_asig_pyme" edge="1" parent="1" source="Asignacion" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=1;endArrow=open;strokeColor=#e94560;strokeWidth=1.2;exitX=0.2;exitY=0;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="PymesRepository" value="asocia pyme_id (FK)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="946" y="560" />
+              <mxPoint x="246" y="560" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_tx_db" edge="1" parent="1" source="Transaccion" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=1;endArrow=open;strokeColor=#00e5ff;strokeWidth=1.2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.62;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="SQLiteDB" value="tabla 'transacciones'">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_asig_db" edge="1" parent="1" source="Asignacion" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=10;fontColor=light-dark(#C7D2FE,#000000);dashed=1;endArrow=open;strokeColor=#00e5ff;strokeWidth=1.2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.93;entryY=0;entryDx=0;entryDy=0;fontFamily=Helvetica;fontStyle=0;align=center;verticalAlign=middle;labelBackgroundColor=none;" target="SQLiteDB" value="tabla 'asignaciones'">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="SQLiteDB" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#1a243d;strokeColor=#00e5ff;strokeWidth=1.5;verticalAlign=top;spacingTop=6;spacingLeft=8;spacingRight=8;spacingBottom=6;shadow=1;" value="&lt;div style=&#39;text-align:center; padding:2px;&#39;&gt;&lt;span style=&#39;font-size:9px; color:#8fa1cf; font-style:italic;&#39;&gt;«Database Relacional ACID»&lt;/span&gt;&lt;br/&gt;&lt;b style=&#39;font-size:13px; color:#ffffff;&#39;&gt;washed.db (SQLite)&lt;/b&gt;&lt;/div&gt;&lt;hr style=&#39;border:0; border-top:1px solid #00e5ff; margin:3px 0;&#39;/&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#cdd4ec; padding:1px 0;&#39;&gt;Tablas: pymes, asignaciones, transacciones, membresias, pagos_membresia&lt;/div&gt;&lt;hr style=&#39;border:0; border-top:1px solid #00e5ff; margin:3px 0;&#39;/&gt;&lt;div style=&#39;text-align:left; font-size:10px; color:#eef1fa; padding:1px 0;&#39;&gt;+ Transacciones atómicas: BEGIN TRANSACTION / COMMIT / ROLLBACK&lt;/div&gt;" vertex="1">
