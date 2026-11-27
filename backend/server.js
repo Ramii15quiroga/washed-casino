@@ -1,114 +1,128 @@
+/**
+ * Archivo: backend/server.js
+ * Propósito: Punto de entrada del servidor Express.
+ * Patrón: Ensamblador de Inyección de Dependencias (Dependency Injection Root) y Router MVC.
+ * Por qué: Configura middlewares, inicializa repositorios y servicios inyectándoles sus dependencias,
+ * monta las rutas y levanta el servidor web.
+ */
+
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+
+const config = require('./config');
 const { db, inicializarDB } = require('./database');
-const { calcularDistribucion } = require('./reparto');
+const { sembrarDatos } = require('./seed');
+
+// Repositorios
+const PymesRepository = require('./repositories/pymes.repo');
+const AsignacionesRepository = require('./repositories/asignaciones.repo');
+const MembresiasRepository = require('./repositories/membresias.repo');
+const TransaccionesRepository = require('./repositories/transacciones.repo');
+
+// Servicios y Patrones
+const { ComisionesService, FijaPlatformCommissionStrategy, NivelPymeReturnStrategy } = require('./services/comisiones.service');
+const eventBus = require('./services/events');
+const { registrarObservadoresAuditoria } = require('./services/audit.observer');
+const { createRepartoService } = require('./services/reparto.service');
+const { createMembresiasService } = require('./services/membresias.service');
+
+// Controladores
+const { createDepositosController } = require('./controllers/depositos.controller');
+const { createPymesController } = require('./controllers/pymes.controller');
+const { createMembresiasController } = require('./controllers/membresias.controller');
+
+// Rutas
+const { createDepositosRouter } = require('./routes/depositos.routes');
+const { createPymesRouter } = require('./routes/pymes.routes');
+const { createMembresiasRouter } = require('./routes/membresias.routes');
+const { createConfigRouter } = require('./routes/config.routes');
 
 const app = express();
-const PORT = 3000;
 
 // Middlewares
 app.use(cors());
-app.use(express.json()); // Permitir parsear JSON
-app.use(express.static(path.join(__dirname, '../frontend'))); // Servir archivos estáticos del frontend
+app.use(express.json());
+app.use(express.static(path.join(__dirname, '../frontend')));
 
-// Iniciar DB
-inicializarDB();
+// Inicializar observador de auditoría (Observer Pattern)
+registrarObservadoresAuditoria();
 
-// --- RUTAS DE LA API ---
+// Ensamblado de dependencias (Dependency Injection Container)
+const pymesRepo = new PymesRepository(db);
+const asignacionesRepo = new AsignacionesRepository(db);
+const membresiasRepo = new MembresiasRepository(db);
+const transaccionesRepo = new TransaccionesRepository(db);
 
-// Endpoint para procesar el "depósito" y realizar el reparto
-app.post('/api/depositar', (req, res) => {
-    const { monto, metodo_pago } = req.body;
-    
-    // Validación básica: Monto debe ser mayor a 0
-    if (!monto || monto <= 0) {
-        return res.status(400).json({ error: "Monto inválido." });
+const comisionesService = new ComisionesService({
+    platformStrategy: new FijaPlatformCommissionStrategy(config.COMISION_PLATAFORMA),
+    pymeStrategy: new NivelPymeReturnStrategy(config.RETORNO_PYME)
+});
+
+const repartoService = createRepartoService({
+    config,
+    pymesRepo,
+    asignacionesRepo,
+    transaccionesRepo,
+    membresiasRepo,
+    comisionesService,
+    eventBus,
+    db
+});
+
+const membresiasService = createMembresiasService({
+    config,
+    membresiasRepo,
+    asignacionesRepo,
+    pymesRepo,
+    eventBus
+});
+
+const depositosController = createDepositosController({
+    repartoService,
+    transaccionesRepo,
+    eventBus
+});
+
+const pymesController = createPymesController({
+    pymesRepo,
+    asignacionesRepo,
+    membresiasService,
+    eventBus
+});
+
+const membresiasController = createMembresiasController({
+    membresiasService
+});
+
+// Montar Rutas API (MVC)
+app.use('/api', createConfigRouter());
+app.use('/api', createDepositosRouter({ depositosController }));
+app.use('/api', createPymesRouter({ pymesController }));
+app.use('/api', createMembresiasRouter({ membresiasController }));
+
+// Middleware centralizado de errores
+app.use((err, req, res, next) => {
+    console.error('[SERVER ERROR]', err);
+    res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor.' });
+});
+
+// Inicialización de DB y servidor
+async function startServer() {
+    try {
+        await sembrarDatos();
+        app.listen(config.PORT, () => {
+            console.log(`===============================================`);
+            console.log(` Washed & Casino Suerte 777 - Servidor Activo `);
+            console.log(` Puerto: http://localhost:${config.PORT}            `);
+            console.log(` Moneda oficial: ${config.MONEDA}                     `);
+            console.log(`===============================================`);
+        });
+    } catch (error) {
+        console.error('Error al arrancar el servidor:', error);
     }
+}
 
-    // El requisito dice que el disparador de la fachada debe terminar en ".125"
-    // Sin embargo, si es solo una simulación, podemos aceptarlo igual o validarlo:
-    // Si la idea es mostrar cómo se ve el sistema por detrás, asumo que 
-    // la request nos la manda el frontend una vez pasó la fachada.
+startServer();
 
-    // Traemos las PYMEs activas de la base de datos para simular disponibilidad
-    db.all(`SELECT * FROM pymes WHERE activa = 1`, [], (err, pymes) => {
-        if (err) {
-            return res.status(500).json({ error: "Error en la base de datos." });
-        }
-
-        // Ejecutamos el algoritmo de distribución
-        const resultado = calcularDistribucion(monto, metodo_pago, pymes);
-
-        // Capa Middleware Anónima: Generamos un ID de transacción ficticio
-        const transaccionId = `Tx#${Math.floor(Math.random() * 9000 + 1000)}`;
-
-        // Guardamos las asignaciones generadas en la base de datos
-        // Insertamos cada asignación calculada por el algoritmo
-        const stmt = db.prepare("INSERT INTO asignaciones (pyme_id, transaccion_id, monto_asignado, retorno_pyme, plazo_meses) VALUES (?, ?, ?, ?, ?)");
-        
-        resultado.asignaciones.forEach(asig => {
-            stmt.run(asig.pyme_id, transaccionId, asig.monto_asignado, asig.retorno_pyme, resultado.plazo_meses);
-        });
-        
-        stmt.finalize();
-
-        // Respondemos con los datos para que el Frontend los visualice (Simulación)
-        res.json({
-            mensaje: "Distribución completada",
-            transaccion_id: transaccionId,
-            ...resultado
-        });
-    });
-});
-
-// Endpoint para simular el inicio de sesión de una PYME y ver sus saldos pendientes
-app.get('/api/pyme/:cuit/saldo', (req, res) => {
-    const { cuit } = req.params;
-    
-    // Buscamos la PYME mediante su CUIT
-    db.get(`SELECT * FROM pymes WHERE cuit = ?`, [cuit], (err, pyme) => {
-        if (err || !pyme) {
-            return res.status(404).json({ error: "PYME no encontrada con ese CUIT." });
-        }
-
-        // Buscamos las asignaciones (deudas) pendientes de esta PYME
-        db.all(`SELECT * FROM asignaciones WHERE pyme_id = ? AND estado = 'pendiente'`, [pyme.id], (err, asignaciones) => {
-            if (err) {
-                return res.status(500).json({ error: "Error leyendo asignaciones." });
-            }
-
-            res.json({
-                pyme: pyme.nombre,
-                asignaciones_pendientes: asignaciones
-            });
-        });
-    });
-});
-
-// Endpoint para que la PYME pague su deuda pendiente simulando un juego
-app.post('/api/pyme/pagar', (req, res) => {
-    const { asignacion_id } = req.body;
-    db.run(`UPDATE asignaciones SET estado = 'pagado' WHERE id = ?`, [asignacion_id], function(err) {
-        if (err) {
-            return res.status(500).json({ error: "Error al procesar pago." });
-        }
-        res.json({ mensaje: "Cuota pagada con éxito (Simulación completada)." });
-    });
-});
-
-// Endpoint para que el cliente (Sr. Sucio) retire simulando un juego
-app.post('/api/cliente/retirar', (req, res) => {
-    const { transaccion_id } = req.body;
-    db.run(`UPDATE asignaciones SET estado = 'retirado' WHERE transaccion_id = ?`, [transaccion_id], function(err) {
-        if (err) {
-            return res.status(500).json({ error: "Error al procesar retiro." });
-        }
-        res.json({ mensaje: "Dinero limpio retirado con éxito." });
-    });
-});
-
-// Iniciar Servidor
-app.listen(PORT, () => {
-    console.log(`Servidor de simulación 'Washed' corriendo en http://localhost:${PORT}`);
-});
+module.exports = app;

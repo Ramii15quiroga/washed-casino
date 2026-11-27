@@ -93,3 +93,46 @@ Tras una revisión profunda del documento inicial, se detectaron y solventaron �
 
 - **Sistema de Login/Registro Casino:** Se implementó una pantalla de bienvenida completa con login y registro de usuarios, validaciones y diseño "Glassmorphism". Los datos y el saldo persisten utilizando `localStorage`, permitiendo que múltiples usuarios mantengan sus saldos independientes entre sesiones.
 - **Washed Gateway (Login Corporativo):** Cumpliendo con el requerimiento de seguridad, el "trigger" de depósito secreto (`.125`) ya no redirige directamente al dashboard del sistema. Ahora envía al usuario a un "**Gateway Corporativo**" simulado que requiere las credenciales empresariales (`ADMIN` / `washed2026`) para poder acceder al Core System, añadiendo una capa extra de protección al disfraz.
+
+
+---
+
+## Fecha: 2026-11-26
+**Rediseño Integral según Requerimientos del PO (Mockup & Guía del Programador v2) y Apuntes de Cátedra**
+
+Se ejecutó la reingeniería y refactorización completa del sistema para dar cumplimiento riguroso a las correcciones solicitadas por el PO y a los lineamientos arquitectónicos de la cátedra de Diseño de Software:
+
+1. **Configuración Centralizada (Single Source of Truth - T1):**
+   - Creación de `backend/config.js` concentrando rangos de monto ($10.000 a $500.000 USD), moneda USD, comisión fija del 3%, disparador `.125`, niveles de membresía (Básico, Plus, Premium), topes por nivel ($50k, $200k, $500k) y retornos de PYME (2%, 3.5%, 5%).
+
+2. **Refactorización Arquitectónica Backend (MVC, DI, Strategy, Observer, Repository - T1 & T7):**
+   - **Capa Repositorios (Modelo):** `PymesRepository`, `AsignacionesRepository`, `MembresiasRepository`, `TransaccionesRepository` aislando SQLite y garantizando transacciones atómicas `BEGIN / COMMIT`.
+   - **Patrón Dependency Injection:** `server.js` como raíz ensambladora inyectando repositorios y colaboradores a `RepartoService` y `MembresiasService`.
+   - **Patrón Strategy:** `ComisionesService` con estrategias intercambiables `FijaPlatformCommissionStrategy` y `NivelPymeReturnStrategy` permitiendo modificar el cálculo de comisiones y retornos sin tocar la lógica de reparto.
+   - **Patrón Observer:** `WashedEventBus` emitiendo eventos `reparto:completado`, `pago:registrado` y `membresia:cambiada`, capturados por `AuditObserver`.
+   - **Capa Controladores y Rutas (MVC):** `depositos.controller.js`, `pymes.controller.js`, `membresias.controller.js`, `config.controller.js`.
+
+3. **Cálculo Matemático Proporcional Exacto (T9):**
+   - Caso de prueba de referencia verificado y aprobado: Para USD 100.000 (disparador `100000.125`), comisión fija 3% = $3.000, pozo = $97.000. Reparto proporcional a la capacidad de cada secadora elegida. Con PYMEs Premium (5%) da retorno PYMEs $4.850 y retorno cliente $92.150; con PYMEs Básicas (2%) da retorno PYMEs $1.940 y retorno cliente $95.060.
+
+4. **Reglas de Membresía y Cancelación Reglamentada (T8 & T10):**
+   - Verificación de membresía y topes por nivel previo al reparto (T2).
+   - Cancelación de PYME rechazada con HTTP 409 si tiene lavados pendientes; autorizada e inactivada automáticamente si la deuda está cubierta.
+
+5. **Sembrado Idempotente de Datos de Demo (T11):**
+   - `backend/seed.js` carga 3 clientes (Sr. Turbio [Básico], Sr. Sucio [Plus], Doña Bruma [Premium]) y 10 Secadoras 'bizarras' con capacidades combinadas superiores a $700.000 USD y al menos una cuota pendiente para evaluar cancelación.
+
+6. **Rediseño Frontend según Mockup del PO y Apuntes de UX (T5 & T6):**
+   - Flujo de 3 pasos: Paso 1 (Fondos detectados y validaciones), Paso 2 (Elegir Secadoras), Paso 3 (Resultado y Mapeo Ciego).
+   - **Implementación estricta de los 5 estados de pantalla** según `washed-elegir-secadorasmockup.html` y el apunte *'Del prompt al mockup'*: Ideal, Cargando (skeleton shimmer), Vacío (canasto 🧺 y recuperación de perfiles), Capacidad Completa (barra dorada al 100% y CTA activo) y Error de Conexión (banner amigable preservando la selección).
+   - Soporte para Pointer Events (mouse y touch swipe móvil con rotación y umbral de arrastre), botones táctiles y atajos de teclado (`←`, `→`, `Z`).
+   - Selector responsive: Permite evaluar tanto en contenedor celular 390 × 844 px como en formato expandido de escritorio según el apunte *'UX bajo el capó'*.
+   - Eliminación de los 12 `alert()` nativos reemplazados por un sistema de Toasts reactivos amables.
+   - Portal PYME unificado al tema oscuro general con pestaña de consulta de saldo/deuda en rojo y formulario de registro con validación de CUIT único.
+
+7. **Diagrama Arquitectónico en Draw.io:**
+   - Creación del archivo `patrones_y_relaciones_washed.drawio` con especificación formal UML completa de paquetes, clases, métodos, estereotipos y relaciones (Asociación, Agregación, Composición, Dependencia «usa», Realización, Herencia), junto a notas explicativas de las 4 medidas de UX y los 5 estados de pantalla.
+
+8. **Limpieza y Organización del Repositorio:**
+   - Se trasladaron todos los apuntes teóricos en PDF, documentos de requerimientos del PO, scripts de apoyo para la generación de diagramas y código procedimental legacy a la carpeta organizada `documentacion_y_material_apoyo/`.
+   - La raíz del proyecto quedó estrictamente acotada a los módulos ejecutables de la aplicación (`backend/`, `frontend/`, `node_modules/`, `package.json`, `package-lock.json`, `.gitignore`), al diagrama formal (`patrones_y_relaciones_washed.drawio`) y a la documentación de referencia (`README.md` y `documentacion_proceso.md`).

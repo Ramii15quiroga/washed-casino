@@ -13,3 +13,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Material de apoyo externo, apuntes de cátedra y scripts auxiliares
+documentacion_y_material_apoyo/
+*.py
+__pycache__/
