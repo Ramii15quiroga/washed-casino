@@ -136,3 +136,37 @@ Se ejecutó la reingeniería y refactorización completa del sistema para dar cu
 8. **Limpieza y Organización del Repositorio:**
    - Se trasladaron todos los apuntes teóricos en PDF, documentos de requerimientos del PO, scripts de apoyo para la generación de diagramas y código procedimental legacy a la carpeta organizada `documentacion_y_material_apoyo/`.
    - La raíz del proyecto quedó estrictamente acotada a los módulos ejecutables de la aplicación (`backend/`, `frontend/`, `node_modules/`, `package.json`, `package-lock.json`, `.gitignore`), al diagrama formal (`patrones_y_relaciones_washed.drawio`) y a la documentación de referencia (`README.md` y `documentacion_proceso.md`).
+
+
+---
+
+## Fecha: 2026-11-27
+**Fase de Transformación Integral: Rediseño Mobile tipo Tinder y 7 Patrones Exclusivos**
+
+Siguiendo las instrucciones directas del Product Owner (Abelardo) recibidas vía audio de WhatsApp y la guía de desarrollo del Project Leader (Sebastian Merino):
+1. **Eliminación Total de la Fachada de Casino:**
+   - Se removieron por completo las tragamonedas, ruletas y apuestas de "Casino Suerte 777", ya que generaban confusión sobre el propósito real del sistema y no representaban la interacción de dos partes requerida.
+   - La versión anterior de Casino fue resguardada íntegramente en la carpeta `backup_version_casino/` y en la rama/tag de Git `v1.0.0-casino`.
+
+2. **Nuevo Concepto: App Mobile tipo Tinder para Lavado de Dinero ("Washed Match"):**
+   - La aplicación es ahora una aplicación nativa mobile para blanqueo de capitales mediante "citas y matches" con Secadoras (PyMEs lavadoras).
+   - **Paso 1 (Tu Cita Financiera):** Configuración del monto en USD a lavar, con cálculo automático del 3% de comisión fija de Washed.
+   - **Paso 2 (Tinder Swipe de Secadoras):** Réplica interactiva del mockup mobile (390 × 844) con los 5 estados exigidos:
+     - *1. Ideal:* Swipe de perfiles con tarjeta principal, tarjeta en relieve (peek), avatares con gradiente, estrellas, badges (Premium/Plus/Básico) y botones de acción (✕ Descartar, ↺ Deshacer, ✓ Match).
+     - *2. Cargando perfiles:* Animación con Skeleton Shimmer.
+     - *3. Vacío:* Mensaje cuando se agotan los perfiles sin alcanzar el pozo con botón para reintentar descartadas.
+     - *4. Capacidad completa:* Barra de progreso en dorado, tag de confirmación y botón CTA habilitado con efecto glow.
+     - *5. Error de conexión:* Banner con mensaje explicativo y reintento.
+   - **Paso 3 (¡It's a Match! & Reparto):** Pantalla de confirmación, desglose de secadoras asignadas, retención calculada y código anónimo `Tx#XXXX` con hash SHA-256.
+
+3. **Arquitectura Estricta con los 7 Patrones de Diseño Autorizados:**
+   - **1. Factory Method (Creacional):** Implementado en `backend/services/membresia.factory.js` (`MembresiaCreator` y subclases `BasicaCreator`, `PlusCreator`, `PremiumCreator` que instancian las membresías sin acoplar al cliente).
+   - **2. Decorator (Estructural):** Implementado en `backend/services/comisiones.decorator.js` (`LiquidacionBase` decorado dinámicamente con `ComisionPlataformaDecorator` del 3%, `RetornoPymesDecorator` según el nivel de cada secadora y `AnonimizacionHashDecorator`).
+   - **3. Observer (Comportamiento):** Implementado en `backend/services/events.js` (`WashedEventBus` emisor de eventos) y `backend/services/audit.observer.js` (observador de auditoría para lavados, matches y pagos).
+   - **4. Dependency Injection:** Implementado en `backend/server.js` (`ServerDI`), ensamblando e inyectando dependencias por constructor a servicios y controladores.
+   - **5. MVC:** Estructura en tres capas (Modelos/Repositorios SQLite, Controladores Express y Vistas API/Mobile).
+   - **6. Flux:** Implementado en el Frontend (`frontend/flux.js`), garantizando flujo unidireccional estricto: `View ──> Action Creator ──> Dispatcher ──> Store ──> View`.
+   - **7. Singleton:** Implementado en `backend/config.js` (`Config.getInstance()`), `backend/database.js` (`DatabaseManager.getInstance()`) y `backend/services/events.js` (`WashedEventBus.getInstance()`).
+
+4. **Diagrama de Clases y Relaciones:**
+   - Actualizado en `patrones_y_relaciones_washed.drawio` con las 4 capas limpias y la representación exacta de los 7 patrones.

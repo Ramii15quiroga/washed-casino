@@ -1,1822 +1,633 @@
 <!DOCTYPE html>
 <html lang="es-AR">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Casino Suerte 777 · Washed</title>
-    <!-- Vue 3 -->
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Estilos Unificados -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WASHED · Swipe. Match. Wash. (App Mobile)</title>
     <link rel="stylesheet" href="styles.css">
 </head>
-
 <body>
-    <div id="app">
 
-        <!-- ==========================================
-             SISTEMA DE TOASTS FLOTANTES (Sin window.alert)
-             ========================================== -->
-        <div class="toast-container" aria-live="polite">
-            <div v-for="t in toasts" :key="t.id" :class="['toast', t.tipo]">
-                <div class="toast-icon">
-                    <i v-if="t.tipo === 'success'" class="fa-solid fa-circle-check"></i>
-                    <i v-else-if="t.tipo === 'error'" class="fa-solid fa-triangle-exclamation"></i>
-                    <i v-else class="fa-solid fa-circle-info"></i>
-                </div>
-                <div class="toast-body">{{ t.mensaje }}</div>
-                <button class="toast-close" @click="cerrarToast(t.id)">×</button>
-            </div>
-        </div>
+    <!-- Selector Superior de Estados (Mockup 5 Estados pedido por el PO) -->
+    <div class="mockup-controls">
+        <span>🧪 Estados Mockup PO:</span>
+        <button :class="{ active: state.estadoMockup === 'ideal' }" @click="setEstado('ideal')">1 · Ideal</button>
+        <button :class="{ active: state.estadoMockup === 'cargando' }" @click="setEstado('cargando')">2 · Cargando</button>
+        <button :class="{ active: state.estadoMockup === 'vacio' }" @click="setEstado('vacio')">3 · Vacío</button>
+        <button :class="{ active: state.estadoMockup === 'completa' }" @click="setEstado('completa')">4 · Completa</button>
+        <button :class="{ active: state.estadoMockup === 'error' }" @click="setEstado('error')">5 · Error</button>
+    </div>
 
-        <!-- ==========================================
-             TOP BAR (Siempre visible si no está en login)
-             ========================================== -->
-        <header v-if="vistaActual !== 'login'" class="top-bar">
-            <div style="display: flex; align-items: center; gap: 14px;">
-                <img src="logo.jpg" alt="Suerte 777" style="height: 42px; border-radius: 8px; cursor: pointer;"
-                    @click="vistaActual = 'casino'">
-                <span style="font-weight: 800; font-size: 18px; letter-spacing: 0.5px;">SUERTE 777</span>
+    <div id="app" class="phone-wrapper">
+        <div class="phone">
+
+            <!-- Barra Superior de Teléfono (Notch / Isla Dinámica) -->
+            <div class="notch-bar">
+                <span>09:41</span>
+                <div class="dynamic-island"></div>
+                <span>5G 🔋</span>
             </div>
 
-            <div class="user-controls">
-                <!-- Nivel de membresía del cliente -->
-                <span v-if="usuarioActual" :class="['membership-badge', membresiaCliente.nivel || 'Basico']">
-                    ★ {{ membresiaCliente.nivel || 'Básico' }}
-                </span>
-
-                <!-- Saldo de cuenta en USD -->
-                <div class="saldo-box">
-                    <i class="fa-solid fa-wallet" style="margin-right: 6px;"></i>
-                    <span>{{ formatearUSD(saldo) }}</span>
+            <!-- Header de la Aplicación -->
+            <div class="top">
+                <div class="app-brand">
+                    <span class="fire">🔥</span>
+                    <span>WASHED</span>
                 </div>
-
-                <!-- Botón de Depósito (Activa Disfraz con .125) -->
-                <button class="btn-depositar" @click="abrirModalDeposito">
-                    <i class="fa-solid fa-plus-circle"></i> Depositar
-                </button>
-
-                <button class="btn-retirar" @click="abrirModalRetiro">
-                    <i class="fa-solid fa-arrow-down"></i> Retirar
-                </button>
-
-                <!-- Menú Usuario -->
-                <div style="font-size: 13px; color: var(--txt-mut); font-weight: 600;">
-                    {{ usuarioActual ? usuarioActual.usuario : 'Invitado' }}
+                <div class="ttl">
+                    <span v-if="state.pestanaActual === 'lavado' && state.pasoLavado === 1">Tu Cita Financiera</span>
+                    <span v-else-if="state.pestanaActual === 'lavado' && state.pasoLavado === 2">Elegir Secadoras</span>
+                    <span v-else-if="state.pestanaActual === 'lavado' && state.pasoLavado === 3">¡Match de Lavado!</span>
+                    <span v-else-if="state.pestanaActual === 'historial'">Mis Operaciones</span>
+                    <span v-else-if="state.pestanaActual === 'membresia'">Planes & Privilegios</span>
+                    <span v-else-if="state.pestanaActual === 'pyme'">Portal Secadoras</span>
                 </div>
-
-                <button class="btn-logout" title="Cerrar Sesión" @click="cerrarSesion">
-                    <i class="fa-solid fa-power-off"></i>
-                </button>
+                <div class="steps" v-if="state.pestanaActual === 'lavado'">
+                    <span>Paso {{ state.pasoLavado }}/3</span>
+                    <i :class="{ on: state.pasoLavado >= 1 }"></i>
+                    <i :class="{ on: state.pasoLavado >= 2 }"></i>
+                    <i :class="{ on: state.pasoLavado >= 3 }"></i>
+                </div>
+                <div v-else style="width: 40px;"></div>
             </div>
-        </header>
 
-        <!-- ==========================================
-             0. VISTA LOGIN / REGISTRO
-             ========================================== -->
-        <main v-if="vistaActual === 'login'" class="login-page">
-            <div class="login-container">
-                <div class="login-logo">
-                    <img src="logo.jpg" alt="Suerte 777">
-                    <p class="login-tagline">El casino online más seguro y emocionante</p>
-                </div>
+            <!-- ======================================================== -->
+            <!-- PESTAÑA 1: LAVADO (PASOS 1, 2 Y 3)                       -->
+            <!-- ======================================================== -->
+            <template v-if="state.pestanaActual === 'lavado'">
 
-                <div class="auth-tabs">
-                    <button :class="['auth-tab', { active: modoAuth === 'login' }]"
-                        @click="modoAuth = 'login'; authError = ''">Iniciar Sesión</button>
-                    <button :class="['auth-tab', { active: modoAuth === 'registro' }]"
-                        @click="modoAuth = 'registro'; authError = ''">Registrarse</button>
-                </div>
+                <!-- PASO 1: CONFIGURAR CITA FINANCIERA (MONTO A LAVAR) -->
+                <div v-if="state.pasoLavado === 1" class="view-content">
+                    <div class="wash-config-card">
+                        <label style="font-weight: 800; font-size: 15px; color: var(--mut);">
+                            ¿Cuánto dinero querés blanquear hoy?
+                        </label>
+                        <input
+                            type="number"
+                            class="input-money"
+                            :value="state.montoLavado"
+                            @input="e => onMontoChange(e.target.value)"
+                            step="5000"
+                            min="10000"
+                            max="500000"
+                        />
 
-                <!-- Mensaje de error amigable -->
-                <div v-if="authError"
-                    style="background: rgba(233,69,96,0.15); border: 1px solid var(--danger-rd); padding: 12px; border-radius: 10px; color: #ff8fa1; font-size: 13px; margin-bottom: 16px;">
-                    <i class="fa-solid fa-circle-exclamation"></i> {{ authError }}
-                </div>
-
-                <form v-if="modoAuth === 'login'" @submit.prevent="procesarLogin">
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-user"></i> Usuario</label>
-                        <input type="text" v-model="loginForm.usuario" placeholder="Ej: Sr. Turbio" required>
-                    </div>
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-lock"></i> Contraseña</label>
-                        <input type="password" v-model="loginForm.password" placeholder="Tu contraseña" required>
-                    </div>
-                    <button type="submit" class="btn-auth">
-                        <i class="fa-solid fa-right-to-bracket"></i> Entrar a Jugar
-                    </button>
-                </form>
-
-                <form v-if="modoAuth === 'registro'" @submit.prevent="procesarRegistro">
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-user"></i> Usuario</label>
-                        <input type="text" v-model="registroForm.usuario" placeholder="Nombre de usuario" required>
-                    </div>
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-envelope"></i> Email</label>
-                        <input type="email" v-model="registroForm.email" placeholder="correo@ejemplo.com" required>
-                    </div>
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-lock"></i> Contraseña</label>
-                        <input type="password" v-model="registroForm.password" placeholder="Mínimo 6 caracteres"
-                            required>
-                    </div>
-                    <div class="form-group">
-                        <label><i class="fa-solid fa-lock"></i> Confirmar Contraseña</label>
-                        <input type="password" v-model="registroForm.confirmar" placeholder="Repite tu contraseña"
-                            required>
-                    </div>
-                    <button type="submit" class="btn-auth">
-                        <i class="fa-solid fa-user-plus"></i> Crear Cuenta
-                    </button>
-                </form>
-
-                <!-- Acceso rápido con los 3 usuarios de demo del PO (T11) -->
-                <div class="demo-users-pills">
-                    <div class="demo-users-title">Acceso rápido para evaluación (Demo EGI):</div>
-                    <button type="button" class="demo-pill-btn" @click="autoLoginDemo('Sr. Turbio', 'turbio123')">
-                        Sr. Turbio (Básico)
-                    </button>
-                    <button type="button" class="demo-pill-btn" @click="autoLoginDemo('Sr. Sucio', 'sucio123')">
-                        Sr. Sucio (Plus)
-                    </button>
-                    <button type="button" class="demo-pill-btn" @click="autoLoginDemo('Doña Bruma', 'bruma123')">
-                        Doña Bruma (Premium)
-                    </button>
-                </div>
-            </div>
-        </main>
-
-        <!-- ==========================================
-             1. VISTA CASINO (FACHADA SUERTE 777)
-             ========================================== -->
-        <div v-if="vistaActual === 'casino'" class="casino-layout">
-            <!-- Sidebar lateral -->
-            <aside class="sidebar">
-                <nav>
-                    <div :class="['nav-item', { active: seccionActual === 'juegos' }]"
-                        @click="seccionActual = 'juegos'">
-                        <i class="fa-solid fa-gamepad"></i> Todos los Juegos
-                    </div>
-                    <div :class="['nav-item', { active: seccionActual === 'membresias' }]"
-                        @click="seccionActual = 'membresias'">
-                        <i class="fa-solid fa-crown"></i> Membresías VIP
-                    </div>
-                    <div :class="['nav-item', { active: seccionActual === 'victorias' }]"
-                        @click="seccionActual = 'victorias'">
-                        <i class="fa-solid fa-trophy"></i> Mis Victorias
-                    </div>
-                    <div style="margin: 20px 0; border-top: 1px solid var(--line-dark);"></div>
-                    <div class="nav-item" @click="irAPortalPyme">
-                        <i class="fa-solid fa-building"></i> Portal Afiliadas (PYMEs)
-                    </div>
-                    <div class="nav-item" style="color: #668299; font-size: 12px;"
-                        @click="vistaActual = 'washed-login'">
-                        <i class="fa-solid fa-shield-halved"></i> Terminal Corporativa
-                    </div>
-                </nav>
-            </aside>
-
-            <!-- Contenido Principal -->
-            <section class="main-content">
-                <!-- Banner Promocional -->
-                <div class="promo-banner">
-                    <div>
-                        <h2 style="font-size: 26px; margin-bottom: 8px;">¡Multiplicá tus ganancias en Suerte 777!</h2>
-                        <p style="color: var(--txt-mut); font-size: 14px;">Jugá en nuestras 40 tragamonedas exclusivas y
-                            accedé a Jackpots progresivos en USD.</p>
-                        <div style="margin-top: 16px; display: flex; gap: 10px;">
-                            <button class="btn-depositar" @click="abrirModalDeposito">Cargar Saldo</button>
-                            <button class="btn-toggle-view" @click="seccionActual = 'membresias'">Ver Niveles
-                                VIP</button>
+                        <!-- Chips de Acceso Rápido -->
+                        <div class="money-chips">
+                            <span class="chip" @click="onMontoChange(30000)">$30.000</span>
+                            <span class="chip" @click="onMontoChange(60000)">$60.000</span>
+                            <span class="chip" @click="onMontoChange(100000)">$100.000</span>
+                            <span class="chip" @click="onMontoChange(250000)">$250.000</span>
                         </div>
-                    </div>
-                    <div style="font-size: 64px; opacity: 0.9;">🎰</div>
-                </div>
 
-                <!-- Sección: Tragamonedas y Juegos -->
-                <div v-if="seccionActual === 'juegos'">
-                    <h3 style="margin-bottom: 20px; font-size: 20px;">Tragamonedas Destacadas</h3>
-                    <div class="games-grid">
-                        <div v-for="juego in juegosCasino" :key="juego.id" class="game-card"
-                            @click="abrirModalJuego(juego)">
-                            <img :src="juego.img" :alt="juego.nombre" class="game-thumb" loading="lazy">
-                            <div class="game-info">
-                                <div class="game-title">{{ juego.nombre }}</div>
-                                <small style="color: var(--neon-cy); font-size: 11px;">Jugar Ahora ▶</small>
+                        <!-- Método de Entrega -->
+                        <div style="margin-top: 6px;">
+                            <label style="font-size: 13px; color: var(--mut); display: block; margin-bottom: 6px;">Método de canalización:</label>
+                            <select
+                                :value="state.metodoPago"
+                                @change="e => onMetodoChange(e.target.value)"
+                                style="width: 100%; background: #0b0f21; border: 1px solid var(--line); color: var(--txt); padding: 10px; border-radius: 12px; font-weight: 700;"
+                            >
+                                <option value="Efectivo">Efectivo en Maletín (Recomendado)</option>
+                                <option value="Cripto Anónimo">USDT / Monero Cifrado</option>
+                                <option value="Transferencia Suiza">Banca Off-shore Privada</option>
+                            </select>
+                        </div>
+
+                        <!-- Desglose de Comisión Fija (3% Plataforma) -->
+                        <div class="calc-breakdown">
+                            <div class="calc-row">
+                                <span>Monto total a lavar:</span>
+                                <b>USD {{ formatNumber(state.montoLavado) }}</b>
+                            </div>
+                            <div class="calc-row">
+                                <span>Comisión Washed (3% fija):</span>
+                                <b style="color: var(--am);">- USD {{ formatNumber(state.montoLavado * 0.03) }}</b>
+                            </div>
+                            <div class="calc-row total">
+                                <span>Pozo neto a buscar en matches:</span>
+                                <span>USD {{ formatNumber(pozoNetoEstimado) }}</span>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Sección: Membresías VIP -->
-                <div v-if="seccionActual === 'membresias'">
-                    <h3 style="margin-bottom: 8px; font-size: 22px;">Niveles de Membresía del Cliente</h3>
-                    <p style="color: var(--txt-mut); font-size: 14px; margin-bottom: 24px;">
-                        Tu membresía actual es <strong>{{ membresiaCliente.nivel || 'Básico' }}</strong>. Los niveles
-                        aumentan tu tope de operación y beneficios en la plataforma.
-                    </p>
-                    <div class="planes-grid">
-                        <div v-for="nivel in ['Basico', 'Plus', 'Premium']" :key="nivel"
-                            :class="['plan-card', { current: membresiaCliente.nivel === nivel }]">
-                            <div>
-                                <span v-if="membresiaCliente.nivel === nivel"
-                                    style="position: absolute; top: 16px; right: 16px; background: var(--neon-cy); color: #000; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 10px;">PLAN
-                                    ACTUAL</span>
-                                <h4>Membresía {{ nivel }}</h4>
-                                <div class="plan-price">${{ preciosMembresia.cliente[nivel] }} <small
-                                        style="font-size: 13px; color: var(--txt-mut);">USD / mes</small></div>
-                                <ul class="plan-features">
-                                    <li><i class="fa-solid fa-check"></i> Tope por operación: <strong>USD {{
-                                            formatearUSD(topesCliente[nivel]) }}</strong></li>
-                                    <li><i class="fa-solid fa-check"></i> Comisión fija de plataforma:
-                                        <strong>3%</strong></li>
-                                    <li><i class="fa-solid fa-check"></i> Asignación en red de Secadoras verificadas
-                                    </li>
-                                    <li><i class="fa-solid fa-check"></i> Blanqueo y retorno programado vía Jackpot</li>
-                                </ul>
-                            </div>
-                            <button class="btn-toggle-view" style="width: 100%; margin-top: 10px;"
-                                :disabled="membresiaCliente.nivel === nivel" @click="cambiarMembresia(nivel)">
-                                {{ membresiaCliente.nivel === nivel ? 'Nivel Activo' : 'Mejorar a ' + nivel }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sección: Mis Victorias -->
-                <div v-if="seccionActual === 'victorias'">
-                    <h3 style="margin-bottom: 20px; font-size: 20px;">Historial de Victorias y Giros</h3>
-                    <div v-if="historialApuestas.length === 0"
-                        style="text-align: center; color: var(--txt-mut); padding: 40px;">
-                        Aún no realizaste apuestas en esta sesión. ¡Probá una máquina tragamonedas!
-                    </div>
-                    <table v-else class="table-custom">
-                        <thead>
-                            <tr>
-                                <th>Hora</th>
-                                <th>Juego</th>
-                                <th>Apuesta</th>
-                                <th>Premio</th>
-                                <th>Resultado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(h, i) in historialApuestas" :key="i">
-                                <td>{{ h.fecha }}</td>
-                                <td>{{ h.juego }}</td>
-                                <td>{{ formatearUSD(h.apuesta) }}</td>
-                                <td
-                                    :style="{ color: h.premio > 0 ? 'var(--gold-am)' : 'var(--txt-mut)', fontWeight: 'bold' }">
-                                    {{ formatearUSD(h.premio) }}
-                                </td>
-                                <td>
-                                    <span v-if="h.premio > 0" style="color: var(--gold-am); font-weight: 700;">★
-                                        VICTORIA</span>
-                                    <span v-else style="color: var(--txt-mut);">Derrota</span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </div>
-
-        <!-- ==========================================
-             MODAL: DEPÓSITO (DISFRAZ CON DISPARADOR .125)
-             ========================================== -->
-        <div v-if="modalDeposito" class="modal-overlay" @click.self="modalDeposito = false">
-            <div class="modal-box">
-                <div class="modal-header">
-                    <h3><i class="fa-solid fa-building-columns"></i> Cargar Fondos en Suerte 777</h3>
-                    <button class="modal-close" @click="modalDeposito = false">×</button>
-                </div>
-                <div style="font-size: 13px; color: var(--txt-mut); margin-bottom: 18px;">
-                    Todos los depósitos son en <strong>dólares estadounidenses (USD)</strong>.
-                </div>
-                <div class="form-group">
-                    <label>Monto a Depositar (USD)</label>
-                    <input type="text" v-model="montoIngresado" placeholder="Ej: 100000.125" autofocus>
-                    <small style="color: #668299; font-size: 11px; display: block; margin-top: 4px;">
-                        * Simulación: Montos que finalizan en <strong>.125</strong> activan la interfaz Washed.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label>Método de Pago (Informativo - Efectivo por defecto)</label>
-                    <select v-model="metodoPago">
-                        <option value="Efectivo">Efectivo (Depósito en mostrador / remesa)</option>
-                        <option value="Virtual">Virtual (Transferencia CBU / CVU)</option>
-                    </select>
-                </div>
-                <button class="btn-auth" @click="procesarCarga">Confirmar Depósito</button>
-            </div>
-        </div>
-
-        <!-- ==========================================
-             MODAL: RETIRO ESTÁNDAR
-             ========================================== -->
-        <div v-if="modalRetiro" class="modal-overlay" @click.self="modalRetiro = false">
-            <div class="modal-box">
-                <div class="modal-header">
-                    <h3><i class="fa-solid fa-money-bill-transfer"></i> Retirar Fondos</h3>
-                    <button class="modal-close" @click="modalRetiro = false">×</button>
-                </div>
-                <div class="form-group">
-                    <label>Monto a Retirar (Saldo disponible: {{ formatearUSD(saldo) }})</label>
-                    <input type="number" v-model="montoRetiro" placeholder="Monto en USD">
-                </div>
-                <button class="btn-auth" @click="procesarRetiro">Solicitar Transferencia</button>
-            </div>
-        </div>
-
-        <!-- ==========================================
-             MODAL: JUEGO TRAGAMONEDAS (SLOTS)
-             ========================================== -->
-        <div v-if="juegoActivo" class="modal-overlay" @click.self="juegoActivo = null">
-            <div class="modal-box" style="text-align: center;">
-                <div class="modal-header">
-                    <h3>{{ juegoActivo.nombre }}</h3>
-                    <button class="modal-close" @click="juegoActivo = null">×</button>
-                </div>
-
-                <!-- Rodillos animados -->
-                <div class="slot-machine">
-                    <div class="reel" :class="{ spinning: estadoJuego.cargando }">
-                        <div class="symbols">
-                            <span>{{ rodillos[0] }}</span>
-                            <span>🔔</span><span>🍋</span><span>💎</span><span>7️⃣</span><span>🍒</span>
-                        </div>
-                    </div>
-                    <div class="reel" :class="{ spinning: estadoJuego.cargando }">
-                        <div class="symbols">
-                            <span>{{ rodillos[1] }}</span>
-                            <span>💎</span><span>🍒</span><span>🔔</span><span>🍋</span><span>🍉</span>
-                        </div>
-                    </div>
-                    <div class="reel" :class="{ spinning: estadoJuego.cargando }">
-                        <div class="symbols">
-                            <span>{{ rodillos[2] }}</span>
-                            <span>7️⃣</span><span>🍉</span><span>🍒</span><span>🔔</span><span>🍋</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div v-if="estadoJuego.titulo" style="margin: 16px 0;">
-                    <h4
-                        :style="{ color: estadoJuego.resultado ? 'var(--gold-am)' : 'var(--danger-rd)', fontSize: '18px' }">
-                        {{ estadoJuego.titulo }}
-                    </h4>
-                    <p style="font-size: 13px; color: var(--txt-mut); margin-top: 4px;">{{ estadoJuego.mensaje }}</p>
-                </div>
-
-                <div class="form-group" style="max-width: 260px; margin: 15px auto;">
-                    <label>Monto de la Apuesta (USD)</label>
-                    <input type="number" v-model="montoApuesta" placeholder="Ej: 50" :disabled="estadoJuego.cargando">
-                </div>
-
-                <button class="btn-auth" style="max-width: 260px; margin: 0 auto;" :disabled="estadoJuego.cargando"
-                    @click="ejecutarApuesta">
-                    <span v-if="estadoJuego.cargando"><i class="fa-solid fa-spinner fa-spin"></i> Girando...</span>
-                    <span v-else><i class="fa-solid fa-rotate"></i> ¡Girar Rodillos!</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- ==========================================
-             2. VISTA LOGIN CORPORATIVO WASHED
-             ========================================== -->
-        <div v-if="vistaActual === 'washed-login'" class="login-page">
-            <div class="login-container"
-                style="border-color: var(--neon-cy); box-shadow: 0 0 40px rgba(0,229,255,0.15);">
-                <div class="login-logo">
-                    <div style="font-size: 42px; margin-bottom: 8px;">🛡️</div>
-                    <h2 style="color: var(--neon-cy); font-size: 22px;">Washed // Terminal Blindada</h2>
-                    <p class="login-tagline">Acceso corporativo para auditoría y fragmentación</p>
-                </div>
-
-                <div v-if="washedLoginError"
-                    style="background: rgba(233,69,96,0.15); border: 1px solid var(--danger-rd); padding: 12px; border-radius: 10px; color: #ff8fa1; font-size: 13px; margin-bottom: 16px;">
-                    <i class="fa-solid fa-circle-exclamation"></i> {{ washedLoginError }}
-                </div>
-
-                <form @submit.prevent="procesarLoginWashed">
-                    <div class="form-group">
-                        <label>Credencial de Acceso</label>
-                        <input type="text" v-model="washedLoginForm.usuario" placeholder="ADMIN" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Clave de Cifrado</label>
-                        <input type="password" v-model="washedLoginForm.password" placeholder="••••••••" required>
-                    </div>
-                    <button type="submit" class="btn-auth"
-                        style="background: linear-gradient(90deg, #00b8cc, var(--neon-cy));">
-                        Desbloquear Terminal Washed
-                    </button>
-                </form>
-
-                <div style="margin-top: 18px; text-align: center;">
-                    <button class="btn-toggle-view" @click="vistaActual = 'casino'">Volver al Casino</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- ==========================================
-             3. VISTA WASHED CORE SYSTEM (FLUJO 3 PASOS)
-             ========================================== -->
-        <div v-if="vistaActual === 'washed'" class="main-content"
-            style="min-height: calc(100vh - 70px); background: #070a14;">
-
-            <!-- Barra superior del módulo Washed -->
-            <div class="mockup-controls-bar">
-                <div>
-                    <h2 style="font-size: 20px; color: var(--neon-cy); display: flex; align-items: center; gap: 10px;">
-                        <i class="fa-solid fa-network-wired"></i> Washed · Plataforma de Distribución de Fondos
-                    </h2>
-                    <span style="font-size: 13px; color: var(--txt-mut);">
-                        Cliente actual: <strong>{{ usuarioActual ? usuarioActual.usuario : 'Invitado' }}</strong>
-                        ({{ membresiaCliente.nivel || 'Básico' }} · Tope: {{
-                        formatearUSD(topesCliente[membresiaCliente.nivel || 'Basico']) }})
-                    </span>
-                </div>
-
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <!-- Selector de Formato de Pantalla (Apunte Mockup: Celular vs Escritorio) -->
-                    <div class="mockup-viewport-toggle">
-                        <button :class="['btn-toggle-view', { active: modoVista === 'celular' }]"
-                            @click="modoVista = 'celular'">
-                            <i class="fa-solid fa-mobile-screen"></i> Celular 390px
-                        </button>
-                        <button :class="['btn-toggle-view', { active: modoVista === 'escritorio' }]"
-                            @click="modoVista = 'escritorio'">
-                            <i class="fa-solid fa-desktop"></i> Escritorio
+                        <button
+                            class="cta go"
+                            style="margin: 8px 0 0;"
+                            @click="iniciarSwipe"
+                        >
+                            Buscar Secadoras en Tinder 🔥
                         </button>
                     </div>
 
-                    <button class="btn-retirar" style="padding: 8px 14px; font-size: 13px;"
-                        @click="vistaActual = 'casino'">
-                        Desconectar
-                    </button>
-                </div>
-            </div>
-
-            <!-- Tracker de Pasos (1 Fondos, 2 Elegir Secadoras, 3 Resultado) -->
-            <div class="flow-step-tracker">
-                <div :class="['flow-step-item', { active: pasoWashed === 1 }]">
-                    <span class="step-num">1</span> Fondos
-                </div>
-                <div style="color: var(--line-dark);">——</div>
-                <div :class="['flow-step-item', { active: pasoWashed === 2 }]">
-                    <span class="step-num">2</span> Elegir Secadoras
-                </div>
-                <div style="color: var(--line-dark);">——</div>
-                <div :class="['flow-step-item', { active: pasoWashed === 3 }]">
-                    <span class="step-num">3</span> Resultado
-                </div>
-            </div>
-
-            <!-- ==============================================
-                 PASO 1: DETECCIÓN Y VALIDACIÓN DE FONDOS
-                 ============================================== -->
-            <div v-if="pasoWashed === 1" class="washed-step-container">
-                <div class="panel-card">
-                    <h3 style="font-size: 20px; margin-bottom: 6px; color: var(--txt-main);">
-                        Paso 1 · Verificación de Fondos y Parámetros Operativos
-                    </h3>
-                    <p style="color: var(--txt-mut); font-size: 14px; margin-bottom: 24px;">
-                        Se ha detectado una inyección de fondos con código de enmascaramiento
-                        <code>{{ configPublica.disparador }}</code>.
-                    </p>
-
-                    <!-- Tarjetas informativas de la operación -->
-                    <div class="stats-grid-4">
-                        <div class="stat-box highlight">
-                            <small>Fondos Detectados</small>
-                            <strong>{{ formatearUSD(montoOperacionLimpio) }}</strong>
-                        </div>
-                        <div class="stat-box">
-                            <small>Comisión Plataforma (3% Fija)</small>
-                            <strong style="color: #ff8fa1;">{{ formatearUSD(comisionPlataformaEstimada) }}</strong>
-                        </div>
-                        <div class="stat-box gold">
-                            <small>Pozo a Fragmentar (97%)</small>
-                            <strong style="color: var(--gold-am);">{{ formatearUSD(pozoEstimado) }}</strong>
-                        </div>
-                        <div class="stat-box">
-                            <small>Método de Pago</small>
-                            <strong>{{ metodoPago }}</strong>
-                        </div>
-                    </div>
-
-                    <!-- Verificación de Reglas de Negocio en Pantalla (UX: Utilidad y Eficiencia) -->
-                    <div
-                        style="background: #13192f; border: 1px solid var(--line-dark); border-radius: 16px; padding: 20px; margin-bottom: 24px;">
-                        <h4 style="font-size: 15px; margin-bottom: 12px; color: var(--neon-cy);">Validación de Reglas de
-                            Negocio:</h4>
-                        <ul style="list-style: none; font-size: 14px; color: var(--txt-mut); line-height: 1.8;">
-                            <li>
-                                <i :class="esMontoEnRango ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'"
-                                    :style="{ color: esMontoEnRango ? 'var(--gold-am)' : 'var(--danger-rd)' }"></i>
-                                Rango permitido: USD 10.000 a USD 500.000
-                                <span v-if="!esMontoEnRango" style="color: var(--danger-rd); font-weight: bold;">(Monto
-                                    fuera de rango)</span>
-                            </li>
-                            <li>
-                                <i :class="esMontoDentroDeTope ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark'"
-                                    :style="{ color: esMontoDentroDeTope ? 'var(--gold-am)' : 'var(--danger-rd)' }"></i>
-                                Membresía {{ membresiaCliente.nivel || 'Básico' }} del cliente: Tope de USD {{
-                                formatearUSD(topesCliente[membresiaCliente.nivel || 'Basico']) }}
-                                <span v-if="!esMontoDentroDeTope"
-                                    style="color: var(--danger-rd); font-weight: bold;">(Supera el tope de tu nivel
-                                    actual)</span>
-                            </li>
-                            <li>
-                                <i class="fa-solid fa-circle-check" style="color: var(--gold-am);"></i>
-                                Anonimización activa: Mapeo ciego por cuotas a la red de Secadoras
-                            </li>
-                        </ul>
-                    </div>
-
-                    <!-- Mensaje de bloqueo si no cumple reglas -->
-                    <div v-if="!puedeAvanzarPaso2"
-                        style="background: rgba(233,69,96,0.15); border: 1px solid var(--danger-rd); border-radius: 12px; padding: 16px; color: #ff8fa1; font-size: 14px; margin-bottom: 20px;">
-                        <i class="fa-solid fa-triangle-exclamation"></i> <strong>Operación no permitida:</strong> {{
-                        motivoBloqueoPaso1 }}
-                    </div>
-
-                    <!-- Botón para avanzar al Paso 2 (Mockup Swipe) -->
-                    <div style="display: flex; justify-content: flex-end; gap: 14px;">
-                        <button class="btn-toggle-view" @click="vistaActual = 'casino'">Cancelar</button>
-                        <button class="btn-auth" style="width: auto; padding: 12px 28px;" :disabled="!puedeAvanzarPaso2"
-                            @click="irAPaso2Secadoras">
-                            Continuar a Elegir Secadoras (Paso 2) ▶
-                        </button>
+                    <div style="background: rgba(0, 229, 255, 0.05); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 16px; padding: 14px; font-size: 13px; color: var(--mut);">
+                        🔒 <b>Tu Privacidad es Sagrada:</b> Ninguna PYME conocerá tu identidad real. La transacción se anonimiza mediante tokens criptográficos y mapeo a ciegas.
                     </div>
                 </div>
-            </div>
 
-            <!-- ==============================================
-                 PASO 2: ELEGIR SECADORAS (MOCKUP EXACTO CON 5 ESTADOS)
-                 ============================================== -->
-            <div v-if="pasoWashed === 2" class="phone-mockup-wrapper">
+                <!-- PASO 2: TINDER SWIPE DE SECADORAS (5 ESTADOS MOCKUP) -->
+                <template v-else-if="state.pasoLavado === 2">
 
-                <!-- Barra de control de simulación para verificar los 5 estados según pedido del PO -->
-                <div
-                    style="position: absolute; top: 120px; display: flex; gap: 8px; z-index: 50; background: #0e1224; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line-dark);">
-                    <span style="font-size: 12px; color: var(--txt-mut); align-self: center;">Probar estado:</span>
-                    <button :class="['sim-state-btn', { active: estadoMockup === 'ideal' }]"
-                        @click="setEstadoMockup('ideal')">1 Ideal</button>
-                    <button :class="['sim-state-btn', { active: estadoMockup === 'cargando' }]"
-                        @click="setEstadoMockup('cargando')">2 Cargando</button>
-                    <button :class="['sim-state-btn', { active: estadoMockup === 'vacio' }]"
-                        @click="setEstadoMockup('vacio')">3 Vacío</button>
-                    <button :class="['sim-state-btn', { active: estadoMockup === 'completa' }]"
-                        @click="setEstadoMockup('completa')">4 Completa</button>
-                    <button :class="['sim-state-btn', { active: estadoMockup === 'error' }]"
-                        @click="setEstadoMockup('error')">5 Error</button>
-                </div>
-
-                <!-- CONTENEDOR DEL TELÉFONO (Mockup 390 x 844 o Expandido) -->
-                <div :class="['phone', { 'expanded-view': modoVista === 'escritorio' }]" style="margin-top: 40px;">
-
-                    <!-- Barra Superior Mockup -->
-                    <div class="top">
-                        <button class="back" aria-label="Volver" @click="pasoWashed = 1">‹</button>
-                        <div class="ttl">Elegir Secadoras</div>
-                        <div class="steps">Paso 2 de 3</div>
-                    </div>
-
-                    <!-- Progreso de Capacidad Elegida -->
+                    <!-- Barra de Capacidad Elegida -->
                     <div class="prog">
-                        <b>Capacidad elegida: {{ formatearUSD(capacidadElegidaTotal) }} de {{ formatearUSD(pozoEstimado)
-                            }}</b>
-                        <div :class="['bar', { full: capacidadElegidaTotal >= pozoEstimado }]">
-                            <span
-                                :style="{ width: Math.min(100, Math.round((capacidadElegidaTotal / (pozoEstimado || 1)) * 100)) + '%' }"></span>
+                        <b>Capacidad elegida: USD {{ formatNumber(state.capacidadElegidaTotal) }} de USD {{ formatNumber(pozoNetoEstimado) }}</b>
+                        <div class="bar" :class="{ full: state.capacidadElegidaTotal >= pozoNetoEstimado }">
+                            <span :style="{ width: Math.min(100, Math.round((state.capacidadElegidaTotal / (pozoNetoEstimado || 1)) * 100)) + '%' }"></span>
                         </div>
-                        <div v-if="capacidadElegidaTotal >= pozoEstimado" class="note ok">
+                        <div class="note" v-if="state.capacidadElegidaTotal < pozoNetoEstimado">
+                            Te faltan USD {{ formatNumber(Math.max(0, pozoNetoEstimado - state.capacidadElegidaTotal)) }}
+                        </div>
+                        <div class="note ok" v-else>
                             ¡Listo! Ya cubrís el monto del reparto
                         </div>
-                        <div v-else class="note">
-                            Te faltan {{ formatearUSD(Math.max(0, pozoEstimado - capacidadElegidaTotal)) }}
-                        </div>
                     </div>
 
-                    <!-- STAGE: CONTENEDOR DE TARJETAS Y ESTADOS -->
+                    <!-- Escenario Central (5 Estados) -->
                     <div class="stage">
 
-                        <!-- ESTADO 2: CARGANDO (Skeleton Shimmer del Mockup) -->
-                        <div v-if="estadoMockup === 'cargando'" class="card" aria-busy="true">
+                        <!-- ESTADO 2: CARGANDO PERFILES (SKELETON) -->
+                        <div v-if="state.estadoMockup === 'cargando'" class="card" aria-busy="true">
                             <div class="head">
-                                <div class="sk" style="width: 68px; height: 68px; border-radius: 50%;"></div>
-                                <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
-                                    <div class="sk" style="height: 22px; width: 90%;"></div>
-                                    <div class="sk" style="height: 16px; width: 55%;"></div>
+                                <div class="sk" style="width:64px;height:64px;border-radius:50%"></div>
+                                <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+                                    <div class="sk" style="height:20px;width:80%"></div>
+                                    <div class="sk" style="height:14px;width:50%"></div>
                                 </div>
                             </div>
-                            <div class="sk" style="height: 24px; width: 50%;"></div>
-                            <div class="sk" style="height: 84px; border-radius: 16px;"></div>
-                            <div class="sk" style="height: 16px; width: 95%;"></div>
-                            <div class="sk" style="height: 16px; width: 70%;"></div>
-                            <div style="margin-top: auto; text-align: center; color: var(--txt-mut); font-size: 14px;">
-                                Cargando perfiles de Secadoras…
+                            <div class="sk" style="height:22px;width:40%"></div>
+                            <div class="sk" style="height:80px;border-radius:16px"></div>
+                            <div class="sk" style="height:14px;width:90%"></div>
+                            <div class="sk" style="height:14px;width:60%"></div>
+                            <div style="margin-top:auto;text-align:center;color:var(--mut);font-weight:600;">
+                                Conectando con Secadoras cercanas…
                             </div>
                         </div>
 
-                        <!-- ESTADO 3: VACÍO (Sin tarjetas restantes y capacidad insuficiente) -->
-                        <div v-else-if="estadoMockup === 'vacio'" class="mid">
+                        <!-- ESTADO 3: VACÍO (SIN TARJETAS) -->
+                        <div v-else-if="state.estadoMockup === 'vacio'" class="mid">
                             <div class="ico">🧺</div>
                             <h2>Ya viste todos los perfiles</h2>
-                            <p>Todavía no alcanzás los {{ formatearUSD(pozoEstimado) }}. Volvé a mirar las que
-                                descartaste y elegí más capacidad.</p>
-                            <button class="btn prim" @click="recuperarDescartadas">↺ Volver a ver descartadas</button>
+                            <p>Todavía no alcanzás los USD {{ formatNumber(pozoNetoEstimado) }}. Volvé a mirar las que descartaste y elegí más capacidad.</p>
+                            <button class="btn prim" @click="reiniciarDescartadas">↺ Volver a ver descartadas</button>
                         </div>
 
-                        <!-- ESTADO 5: ERROR DE CONEXIÓN (Banner exacto del Mockup) -->
-                        <div v-else-if="estadoMockup === 'error'"
-                            style="height: 100%; display: flex; flex-direction: column; justify-content: center;">
-                            <div class="banner" role="alert">
-                                <h2>Se cortó la conexión</h2>
-                                <p>No pudimos traer más perfiles porque el celular se quedó sin internet. No perdiste
-                                    nada.</p>
-                                <div class="keep">✓ Tus empresas elegidas siguen guardadas: {{
-                                    formatearUSD(capacidadElegidaTotal) }}</div>
-                                <button class="btn prim" @click="reintentarConexion">↻ Reintentar</button>
+                        <!-- ESTADO 5: ERROR DE CONEXIÓN -->
+                        <div v-else-if="state.estadoMockup === 'error'" class="mid">
+                            <div class="banner">
+                                <h2>Error al cargar secadoras</h2>
+                                <p>{{ state.errorSecadoras || 'No se pudo conectar con el servidor de matches.' }}</p>
+                                <button class="btn prim" @click="cargarSecadoras">Reintentar conexión</button>
                             </div>
                         </div>
 
-                        <!-- ESTADOS 1 (IDEAL) Y 4 (CAPACIDAD COMPLETA): TARJETAS INTERACTIVAS -->
-                        <div v-else>
-                            <!-- Tarjeta Peek trasera (asoma detrás) -->
-                            <div v-if="secadorasPila.length > 1" class="peek"></div>
-
-                            <!-- Tarjeta Activa (Interactiva con Pointer Events y Swipe) -->
-                            <div v-if="secadoraActual" class="card" :style="cardTransformStyle"
-                                @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp"
-                                @pointercancel="onPointerUp">
-
+                        <!-- ESTADO 1 & 4: TARJETA ACTIVA (IDEAL O COMPLETA) -->
+                        <template v-else-if="tarjetaActual">
+                            <div class="peek"></div>
+                            <div class="card">
                                 <div class="head">
-                                    <div :class="['av', getAvatarClass(secadoraActual.nivel)]">
-                                        {{ getInitials(secadoraActual.alias_publico) }}
+                                    <div class="av" :class="{ b: tarjetaActual.nivel === 'Plus', c: tarjetaActual.nivel === 'Basico' }">
+                                        {{ getInitials(tarjetaActual.alias_publico || tarjetaActual.nombre) }}
                                     </div>
                                     <div>
-                                        <div class="nm">{{ secadoraActual.alias_publico }}</div>
-                                        <div class="meta">{{ secadoraActual.rubro }} · {{ secadoraActual.provincia }}
-                                        </div>
+                                        <div class="nm">{{ tarjetaActual.alias_publico || tarjetaActual.nombre }}</div>
+                                        <div class="meta">{{ tarjetaActual.rubro }} · {{ tarjetaActual.provincia }}</div>
                                     </div>
                                 </div>
 
                                 <div class="chips">
-                                    <span class="star">★ {{ secadoraActual.calificacion || '4.8' }}</span>
-                                    <span :class="['badge', getBadgeClass(secadoraActual.nivel)]">
-                                        {{ secadoraActual.nivel }}
+                                    <span class="star">★ {{ tarjetaActual.calificacion || 4.8 }}</span>
+                                    <span class="badge" :class="{ prem: tarjetaActual.nivel === 'Premium', plus: tarjetaActual.nivel === 'Plus', std: tarjetaActual.nivel === 'Basico' }">
+                                        {{ tarjetaActual.nivel || 'Básico' }}
                                     </span>
+                                    <span style="font-size: 12px; color: var(--mut);">{{ tarjetaActual.antiguedad_anios || 3 }} años activa</span>
                                 </div>
 
                                 <div class="cap">
-                                    <small>Capacidad</small>
-                                    <strong>{{ formatearUSD(secadoraActual.capacidad_maxima) }}</strong>
+                                    <small>Capacidad Máxima de Secado</small>
+                                    <strong>USD {{ formatNumber(tarjetaActual.capacidad_maxima) }}</strong>
                                 </div>
 
-                                <div class="rev">{{ secadoraActual.resena }}</div>
+                                <div class="rev">
+                                    {{ tarjetaActual.resena || '“Secado de alta precisión y discreción total.”' }}
+                                </div>
                             </div>
-
-                            <!-- Si no quedan tarjetas pero se completó la capacidad -->
-                            <div v-else-if="capacidadElegidaTotal >= pozoEstimado" class="mid">
-                                <div class="ico">✨</div>
-                                <h2>¡Capacidad Cubierta!</h2>
-                                <p>Has seleccionado {{ secadorasElegidas.length }} Secadoras por un total de {{
-                                    formatearUSD(capacidadElegidaTotal) }}. Ya podés ejecutar el reparto.</p>
-                                <button class="btn prim" @click="ejecutarRepartoWashed">Ejecutar Reparto Ahora</button>
-                            </div>
-                        </div>
+                        </template>
 
                     </div>
 
-                    <!-- BOTONES DE ACCIÓN (Descartar, Deshacer, Elegir) -->
+                    <!-- Botones de Acción Tinder -->
                     <div class="acts">
-                        <button class="btn no"
-                            :disabled="estadoMockup === 'cargando' || estadoMockup === 'error' || !secadoraActual"
-                            @click="descartarActual">
+                        <button
+                            class="btn no"
+                            :disabled="state.estadoMockup === 'cargando' || state.secadorasPila.length === 0"
+                            @click="swipeDescartar"
+                        >
                             ✕ Descartar
                         </button>
-                        <button class="btn undo"
-                            :disabled="estadoMockup === 'cargando' || estadoMockup === 'error' || historialAcciones.length === 0"
-                            @click="deshacerUltimaAccion">
+                        <button
+                            class="btn undo"
+                            :disabled="state.historialAcciones.length === 0"
+                            @click="swipeDeshacer"
+                        >
                             ↺ Deshacer
                         </button>
-                        <button class="btn yes"
-                            :disabled="estadoMockup === 'cargando' || estadoMockup === 'error' || !secadoraActual"
-                            @click="elegirActual">
-                            ✓ Elegir
+                        <button
+                            class="btn yes"
+                            :disabled="state.estadoMockup === 'cargando' || state.secadorasPila.length === 0"
+                            @click="swipeElegir"
+                        >
+                            ✓ Match / Elegir
                         </button>
                     </div>
 
-                    <!-- Contador inferior -->
+                    <!-- Contador de Perfiles Restantes -->
                     <div class="cnt">
-                        <span v-if="estadoMockup === 'cargando'">Buscando Secadoras para vos</span>
-                        <span v-else-if="estadoMockup === 'error'">Sin conexión</span>
-                        <span v-else-if="capacidadElegidaTotal >= pozoEstimado">
-                            Quedan {{ secadorasPila.length }} perfiles · Podés seguir o repartir ya
-                        </span>
-                        <span v-else>
-                            Quedan {{ secadorasPila.length }} perfiles · Deslizá para elegir o descartar
-                        </span>
+                        Quedan {{ state.secadorasPila.length }} perfiles · Deslizá o pulsá para elegir
                     </div>
 
-                    <!-- Botón CTA Final (Habilitado con clase .cta.go si capacidad >= pozo) -->
-                    <button :class="['cta', { go: capacidadElegidaTotal >= pozoEstimado }]"
-                        :disabled="capacidadElegidaTotal < pozoEstimado || estadoMockup === 'cargando' || estadoMockup === 'error'"
-                        @click="ejecutarRepartoWashed">
-                        Ejecutar reparto
+                    <!-- Botón CTA de Ejecución -->
+                    <button
+                        class="cta"
+                        :class="{ go: state.capacidadElegidaTotal >= pozoNetoEstimado }"
+                        :disabled="state.capacidadElegidaTotal < pozoNetoEstimado || state.ejecutandoLavado"
+                        @click="ejecutarLavado"
+                    >
+                        <span v-if="state.ejecutandoLavado">Procesando con Decoradores… ⏳</span>
+                        <span v-else>Ejecutar reparto ({{ state.secadorasElegidas.length }} Secadoras)</span>
+                    </button>
+
+                </template>
+
+                <!-- PASO 3: ¡IT'S A MATCH! & COMPROBANTE DE REPARTO -->
+                <div v-else-if="state.pasoLavado === 3 && state.transaccionActual" class="view-content">
+                    <div class="match-success">
+                        <div class="match-hero">🧺💖✨</div>
+                        <div class="match-ttl">¡IT'S A MATCH!</div>
+                        <p style="color: var(--mut); font-size: 14px;">Tus fondos fueron fragmentados y distribuidos exitosamente entre las secadoras.</p>
+
+                        <div class="match-tx">
+                            {{ state.transaccionActual.transaccionId }}
+                        </div>
+
+                        <!-- Resumen Financiero -->
+                        <div class="calc-breakdown" style="width: 100%; text-align: left;">
+                            <div class="calc-row">
+                                <span>Monto bruto ingresado:</span>
+                                <b>USD {{ formatNumber(state.transaccionActual.montoOriginal) }}</b>
+                            </div>
+                            <div class="calc-row">
+                                <span>Comisión Washed (3% Decorator):</span>
+                                <b style="color: var(--am);">- USD {{ formatNumber(state.transaccionActual.comisionPlataforma) }}</b>
+                            </div>
+                            <div class="calc-row">
+                                <span>Retención total Secadoras:</span>
+                                <b style="color: #ff8fa1;">- USD {{ formatNumber(state.transaccionActual.retornoPymesTotal) }}</b>
+                            </div>
+                            <div class="calc-row total" style="font-size: 16px;">
+                                <span>Fondos limpios garantizados:</span>
+                                <span>USD {{ formatNumber(state.transaccionActual.retornoCliente) }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Lista de Secadoras Asignadas -->
+                        <div class="pyme-match-list">
+                            <label style="font-size: 12px; font-weight: 800; color: var(--mut); text-transform: uppercase;">
+                                Secadoras en este lavado:
+                            </label>
+                            <div v-for="sec in state.transaccionActual.secadorasAsignadas" :key="sec.pymeId" class="pyme-match-item">
+                                <div>
+                                    <b>{{ sec.alias }}</b>
+                                    <small>Nivel: {{ sec.nivel }} ({{ sec.tasaPct }}%) · Plazo: {{ sec.plazoMeses }} meses</small>
+                                </div>
+                                <div class="val">
+                                    USD {{ formatNumber(sec.montoAsignado) }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Acciones Finales -->
+                        <button
+                            class="cta go"
+                            style="width: 100%; margin: 12px 0 6px;"
+                            :disabled="state.transaccionActual.estado === 'retirado'"
+                            @click="retirarFondos(state.transaccionActual.transaccionId)"
+                        >
+                            {{ state.transaccionActual.estado === 'retirado' ? 'Fondos Retirados ✓' : 'Retirar Fondos Blanqueados 💸' }}
+                        </button>
+
+                        <button
+                            class="btn undo"
+                            style="width: 100%;"
+                            @click="iniciarNuevoLavado"
+                        >
+                            + Iniciar Otra Operación
+                        </button>
+                    </div>
+                </div>
+
+            </template>
+
+            <!-- ======================================================== -->
+            <!-- PESTAÑA 2: HISTORIAL / OPERACIONES                       -->
+            <!-- ======================================================== -->
+            <div v-else-if="state.pestanaActual === 'historial'" class="view-content">
+                <h3 style="font-size: 18px; font-weight: 800; color: var(--cy);">Tus Transacciones Anónimas</h3>
+                <p style="color: var(--mut); font-size: 13px;">Registros protegidos con hash criptográfico SHA-256.</p>
+
+                <div v-if="state.historialTransacciones.length === 0" style="text-align: center; padding: 40px 0; color: var(--mut);">
+                    <div style="font-size: 36px; margin-bottom: 8px;">📭</div>
+                    No hay transacciones registradas todavía.
+                </div>
+
+                <div v-for="tx in state.historialTransacciones" :key="tx.transaccionId" class="wash-config-card" style="padding: 14px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <b style="color: var(--am); font-family: monospace;">{{ tx.transaccionId }}</b>
+                        <span class="badge plus">{{ tx.estado === 'retirado' ? 'Retirado' : 'Blanqueado' }}</span>
+                    </div>
+                    <div style="font-size: 13px; color: var(--mut);">
+                        Monto Original: USD {{ formatNumber(tx.montoOriginal) }} | Retorno: USD {{ formatNumber(tx.retornoCliente) }}
+                    </div>
+                    <div style="font-size: 11px; color: var(--mut); word-break: break-all;">
+                        Hash: {{ tx.hashAnonimo }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- PESTAÑA 3: MEMBRESÍAS (FACTORY METHOD)                   -->
+            <!-- ======================================================== -->
+            <div v-else-if="state.pestanaActual === 'membresia'" class="view-content">
+                <h3 style="font-size: 18px; font-weight: 800; color: var(--am);">Planes de Privilegios Washed</h3>
+                <p style="color: var(--mut); font-size: 13px;">Instanciados dinámicamente mediante <b>Factory Method</b>.</p>
+
+                <div v-for="plan in state.planesMembresia" :key="plan.nivel" class="plan-card" :class="{ active: state.membresiaCliente.nivel === plan.nivel, premium: plan.nivel === 'Premium' }">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="badge" :class="{ prem: plan.nivel === 'Premium', plus: plan.nivel === 'Plus', std: plan.nivel === 'Basico' }">
+                            {{ plan.nivel }}
+                        </span>
+                        <b style="font-size: 20px; color: var(--cy);">USD {{ plan.precioClienteUsd }}<small style="font-size: 12px; color: var(--mut);">/mes</small></b>
+                    </div>
+                    <p style="font-size: 13px; color: var(--txt);">{{ plan.descripcion }}</p>
+                    <div style="font-size: 13px; color: var(--mut);">
+                        Tope máximo por lavado: <b style="color: var(--txt);">USD {{ formatNumber(plan.topeLavadoUsd) }}</b>
+                    </div>
+                    <button
+                        class="btn"
+                        :class="{ prim: state.membresiaCliente.nivel !== plan.nivel }"
+                        :disabled="state.membresiaCliente.nivel === plan.nivel"
+                        @click="cambiarMembresia(plan.nivel)"
+                    >
+                        {{ state.membresiaCliente.nivel === plan.nivel ? 'Tu Plan Actual ✓' : 'Elegir Plan ' + plan.nivel }}
                     </button>
                 </div>
             </div>
 
-            <!-- ==============================================
-                 PASO 3: RESULTADOS DEL REPARTO (MAPEO CIEGO)
-                 ============================================== -->
-            <div v-if="pasoWashed === 3 && resultadosWashed" class="washed-step-container">
-                <div class="panel-card" style="border-left: 5px solid var(--gold-am);">
-                    <div
-                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                        <div>
-                            <h3 style="color: var(--gold-am); font-size: 22px;">
-                                <i class="fa-solid fa-check-double"></i> Reparto Fragmentado Exitosamente
-                            </h3>
-                            <span style="color: var(--txt-mut); font-size: 14px;">
-                                Transacción de Mapeo Ciego: <strong>{{ resultadosWashed.transaccion_id }}</strong>
-                            </span>
-                        </div>
-                        <button class="btn-toggle-view" @click="reiniciarFlujoWashed">
-                            Nueva Operación
-                        </button>
-                    </div>
+            <!-- ======================================================== -->
+            <!-- PESTAÑA 4: PORTAL SECADORAS (PYMES)                      -->
+            <!-- ======================================================== -->
+            <div v-else-if="state.pestanaActual === 'pyme'" class="view-content">
+                <h3 style="font-size: 18px; font-weight: 800; color: var(--cy);">Portal Secadoras (PYMEs)</h3>
+                <p style="color: var(--mut); font-size: 13px;">Acceso exclusivo para empresas prestadoras de lavado.</p>
 
-                    <!-- Tarjetas estadísticas del desglose -->
-                    <div class="stats-grid-4">
-                        <div class="stat-box highlight">
-                            <small>Monto Original</small>
-                            <strong>{{ formatearUSD(resultadosWashed.monto_original) }}</strong>
-                        </div>
-                        <div class="stat-box">
-                            <small>Comisión Plataforma (3%)</small>
-                            <strong style="color: #ff8fa1;">{{ formatearUSD(resultadosWashed.comision_plataforma)
-                                }}</strong>
-                        </div>
-                        <div class="stat-box gold">
-                            <small>Retorno Total Cliente</small>
-                            <strong style="color: var(--gold-am);">{{ formatearUSD(resultadosWashed.retorno_cliente)
-                                }}</strong>
-                        </div>
-                        <div class="stat-box">
-                            <small>Plazo de Lavado</small>
-                            <strong style="color: var(--neon-cy);">{{ resultadosWashed.plazo_meses }} Meses</strong>
-                        </div>
-                    </div>
-
-                    <!-- Instrucciones de retorno seguro -->
-                    <div
-                        style="background: #141b33; border: 1px solid var(--line-dark); border-radius: 16px; padding: 20px; margin-bottom: 24px;">
-                        <h4 style="color: var(--neon-cy); font-size: 16px; margin-bottom: 10px;">
-                            <i class="fa-solid fa-clock-rotate-left"></i> Instrucciones de Retorno Seguro
-                        </h4>
-                        <p style="font-size: 14px; color: var(--txt-main); line-height: 1.5; margin-bottom: 12px;">
-                            Tus fondos han sido distribuidos entre <strong>{{ resultadosWashed.asignaciones.length }}
-                                Secadoras</strong> de la red.
-                            Al cumplirse el plazo de {{ resultadosWashed.plazo_meses }} meses, ingresás al Casino Suerte
-                            777 y realizás una apuesta:
-                            el sistema forzará un <strong>Jackpot Ganador</strong> por el importe limpio exacto de
-                            <strong>{{ formatearUSD(resultadosWashed.retorno_cliente) }}</strong>.
-                        </p>
-                        <button class="btn-auth"
-                            style="background: var(--gold-am); color: #1a1200; width: auto; padding: 10px 22px; font-size: 14px;"
-                            @click="simularRetiroCliente">
-                            [DEV] Simular Paso del Tiempo y Retirar en Casino
-                        </button>
-                    </div>
-
-                    <!-- Tabla de Asignaciones (Anonimización Estricta - Sin CUIT ni Razón Social) -->
-                    <h4 style="font-size: 16px; margin-bottom: 12px;">Mapeo de Asignaciones por Secadora</h4>
-                    <table class="table-custom">
-                        <thead>
-                            <tr>
-                                <th>Alias de la Secadora</th>
-                                <th>Nivel</th>
-                                <th>Capacidad</th>
-                                <th>Monto Asignado</th>
-                                <th>Retorno Secadora (%)</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(asig, idx) in resultadosWashed.asignaciones" :key="idx">
-                                <td style="font-weight: 700;">{{ asig.alias_publico }}</td>
-                                <td>
-                                    <span :class="['badge', getBadgeClass(asig.nivel)]">{{ asig.nivel }}</span>
-                                </td>
-                                <td>{{ formatearUSD(asig.capacidad_maxima) }}</td>
-                                <td style="color: var(--neon-cy); font-weight: 700;">{{
-                                    formatearUSD(asig.monto_asignado) }}</td>
-                                <td>{{ formatearUSD(asig.retorno_pyme) }} <small style="color: var(--txt-mut);">({{
-                                        asig.tasa_pyme_pct }})</small></td>
-                                <td><span style="color: var(--gold-am); font-weight: 600;">● Pendiente</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <!-- Si no está logueada -->
+                <div v-if="!state.pymeLogueada" class="wash-config-card">
+                    <label style="font-weight: 700; font-size: 14px;">Ingresá el CUIT de tu PYME:</label>
+                    <select v-model="cuitSeleccionado" style="background: #0b0f21; border: 1px solid var(--line); color: var(--txt); padding: 12px; border-radius: 12px; font-weight: 700;">
+                        <option value="" disabled>Seleccioná una Secadora de prueba</option>
+                        <option v-for="p in state.secadorasDisponibles" :key="p.cuit" :value="p.cuit">
+                            {{ p.alias_publico || p.nombre }} ({{ p.cuit }})
+                        </option>
+                    </select>
+                    <button class="cta go" style="margin: 8px 0 0;" @click="loginPyme">
+                        Ingresar a la Secadora
+                    </button>
                 </div>
+
+                <!-- Si está logueada -->
+                <div v-else class="wash-config-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <b style="font-size: 16px;">{{ state.pymeLogueada.alias_publico || state.pymeLogueada.nombre }}</b>
+                        <button class="btn undo" style="flex: none; height: 36px; padding: 0 14px;" @click="logoutPyme">Salir</button>
+                    </div>
+                    <div style="font-size: 13px; color: var(--mut);">
+                        CUIT: {{ state.pymeLogueada.cuit }} | Nivel: {{ state.pymeLogueada.nivel }}
+                    </div>
+
+                    <div class="calc-breakdown">
+                        <div class="calc-row">
+                            <span>Cobros pendientes de liquidar:</span>
+                            <b>{{ state.saldoPyme ? state.saldoPyme.asignaciones_pendientes : 0 }} operaciones</b>
+                        </div>
+                        <div class="calc-row total">
+                            <span>Saldo comisiones acumuladas:</span>
+                            <span>USD {{ formatNumber(state.saldoPyme ? state.saldoPyme.saldo_acumulado : 0) }}</span>
+                        </div>
+                    </div>
+
+                    <button
+                        class="cta go"
+                        style="margin: 8px 0 0;"
+                        :disabled="!state.saldoPyme || state.saldoPyme.saldo_acumulado <= 0"
+                        @click="pagarPyme"
+                    >
+                        Cobrar Comisiones de Lavado 💰
+                    </button>
+                </div>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- BOTTOM NAVIGATION BAR (ESTILO TINDER)                    -->
+            <!-- ======================================================== -->
+            <div class="bottom-nav">
+                <button
+                    class="nav-item"
+                    :class="{ active: state.pestanaActual === 'lavado' }"
+                    @click="cambiarPestana('lavado')"
+                >
+                    <span class="icon">🔥</span>
+                    <span>Match</span>
+                </button>
+                <button
+                    class="nav-item"
+                    :class="{ active: state.pestanaActual === 'historial' }"
+                    @click="cambiarPestana('historial')"
+                >
+                    <span class="icon">💬</span>
+                    <span>Chats</span>
+                </button>
+                <button
+                    class="nav-item"
+                    :class="{ active: state.pestanaActual === 'membresia' }"
+                    @click="cambiarPestana('membresia')"
+                >
+                    <span class="icon">👑</span>
+                    <span>Planes</span>
+                </button>
+                <button
+                    class="nav-item"
+                    :class="{ active: state.pestanaActual === 'pyme' }"
+                    @click="cambiarPestana('pyme')"
+                >
+                    <span class="icon">🏢</span>
+                    <span>Secadora</span>
+                </button>
             </div>
 
         </div>
-
-        <!-- ==========================================
-             4. VISTA PORTAL PYMES (TEMA OSCURO UNIFICADO)
-             ========================================== -->
-        <div v-if="vistaActual === 'pyme'" class="main-content"
-            style="min-height: calc(100vh - 70px); background: #070a14;">
-            <div class="pyme-portal-dark">
-
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-                    <div>
-                        <h2 style="color: var(--neon-cy); font-size: 24px;">
-                            <i class="fa-solid fa-building"></i> Portal de Afiliadas (Secadoras Washed)
-                        </h2>
-                        <span style="color: var(--txt-mut); font-size: 14px;">Gestión de cobros de deudas, saldo
-                            pendiente y afiliación.</span>
-                    </div>
-                    <button class="btn-toggle-view" @click="vistaActual = 'casino'">Volver al Casino</button>
-                </div>
-
-                <!-- Pestañas: Ya soy afiliada vs Registrar mi empresa (T4) -->
-                <div class="pyme-tabs">
-                    <button :class="['pyme-tab-btn', { active: pestanaPyme === 'afiliada' }]"
-                        @click="pestanaPyme = 'afiliada'">
-                        <i class="fa-solid fa-id-card"></i> Ya soy Afiliada
-                    </button>
-                    <button :class="['pyme-tab-btn', { active: pestanaPyme === 'registro' }]"
-                        @click="pestanaPyme = 'registro'">
-                        <i class="fa-solid fa-file-signature"></i> Registrar mi Empresa (Secadora)
-                    </button>
-                </div>
-
-                <!-- PESTAÑA 1: YA SOY AFILIADA -->
-                <div v-if="pestanaPyme === 'afiliada'" class="panel-card">
-                    <div class="form-group" style="max-width: 480px;">
-                        <label>Ingresá tu CUIT (Formato XX-XXXXXXXX-X)</label>
-                        <div style="display: flex; gap: 10px;">
-                            <input type="text" v-model="cuitInput" placeholder="30-71789012-7">
-                            <button class="btn-auth" style="width: auto; padding: 12px 20px;" @click="buscarSaldoPyme">
-                                Consultar
-                            </button>
-                        </div>
-                        <small v-if="cuitError"
-                            style="color: var(--danger-rd); font-size: 13px; margin-top: 6px; display: block;">
-                            <i class="fa-solid fa-circle-exclamation"></i> {{ cuitError }}
-                        </small>
-                    </div>
-
-                    <!-- Datos y saldos encontrados -->
-                    <div v-if="datosPyme">
-                        <div
-                            style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line-dark); padding-bottom: 16px; margin-bottom: 20px;">
-                            <div>
-                                <h3 style="font-size: 20px;">{{ datosPyme.pyme.nombre }}</h3>
-                                <span style="color: var(--txt-mut); font-size: 14px;">
-                                    CUIT: {{ datosPyme.pyme.cuit }} · Membresía: <strong>{{ datosPyme.pyme.nivel
-                                        }}</strong> · Capacidad: {{ formatearUSD(datosPyme.pyme.capacidad_maxima) }}
-                                </span>
-                            </div>
-                            <!-- Botón Cancelar Suscripción (T10) -->
-                            <button class="btn-cancelar-pyme" @click="cancelarSuscripcionPyme">
-                                <i class="fa-solid fa-ban"></i> Cancelar Suscripción
-                            </button>
-                        </div>
-
-                        <!-- Deuda Pendiente en Rojo -->
-                        <div class="saldo-rojo-box">
-                            <div>
-                                <small style="display: block; color: var(--txt-mut); text-transform: uppercase;">Saldo
-                                    Pendiente de Lavado</small>
-                                <strong>- {{ formatearUSD(datosPyme.saldo_pendiente) }}</strong>
-                            </div>
-                            <span v-if="datosPyme.saldo_pendiente === 0"
-                                style="color: var(--gold-am); font-weight: 700;">
-                                ¡Sin deudas pendientes!
-                            </span>
-                        </div>
-
-                        <!-- Lista de asignaciones -->
-                        <h4 style="font-size: 16px; margin-bottom: 12px;">Cuotas y Cobros Asignados</h4>
-                        <table class="table-custom">
-                            <thead>
-                                <tr>
-                                    <th>Asignación</th>
-                                    <th>Transacción</th>
-                                    <th>Monto</th>
-                                    <th>Comisión PYME</th>
-                                    <th>Estado</th>
-                                    <th>Acción</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="asig in datosPyme.asignaciones" :key="asig.id">
-                                    <td>#{{ asig.id }}</td>
-                                    <td>{{ asig.transaccion_id }}</td>
-                                    <td style="color: #ff7a90; font-weight: 700;">{{ formatearUSD(asig.monto_asignado)
-                                        }}</td>
-                                    <td style="color: var(--gold-am);">{{ formatearUSD(asig.retorno_pyme) }}</td>
-                                    <td>
-                                        <span v-if="asig.estado === 'pendiente'"
-                                            style="color: #ff7a90; font-weight: 700;">● Pendiente</span>
-                                        <span v-else style="color: var(--success-gr); font-weight: 700;">✓
-                                            Cubierto</span>
-                                    </td>
-                                    <td>
-                                        <button v-if="asig.estado === 'pendiente'" class="btn-cubrir-deuda"
-                                            @click="simularJuegoPyme(asig.id)">
-                                            <i class="fa-solid fa-dice"></i> Jugar y Cubrir Deuda
-                                        </button>
-                                        <span v-else style="color: var(--txt-mut); font-size: 13px;">Procesado</span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- PESTAÑA 2: REGISTRAR MI EMPRESA (T4) -->
-                <div v-if="pestanaPyme === 'registro'" class="panel-card">
-                    <h3 style="font-size: 20px; margin-bottom: 8px;">Afiliación de Nueva Secadora</h3>
-                    <p style="color: var(--txt-mut); font-size: 14px; margin-bottom: 24px;">
-                        Completá los datos de tu empresa. Se generará un alias público y una membresía activa para
-                        participar en la red.
-                    </p>
-
-                    <form @submit.prevent="registrarNuevaPyme">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                            <div class="form-group">
-                                <label>Razón Social / Nombre Comercial *</label>
-                                <input type="text" v-model="formRegistroPyme.nombre"
-                                    placeholder="Ej: Tintorería Andina SRL" required>
-                            </div>
-                            <div class="form-group">
-                                <label>CUIT * (XX-XXXXXXXX-X)</label>
-                                <input type="text" v-model="formRegistroPyme.cuit" placeholder="30-88776655-4" required>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                            <div class="form-group">
-                                <label>Capacidad Máxima de Procesamiento (USD) *</label>
-                                <input type="number" v-model="formRegistroPyme.capacidad_maxima" placeholder="Ej: 80000"
-                                    required>
-                            </div>
-                            <div class="form-group">
-                                <label>Nivel de Membresía PYME</label>
-                                <select v-model="formRegistroPyme.nivel">
-                                    <option value="Basico">Básico (Retorno 2%)</option>
-                                    <option value="Plus">Plus (Retorno 3.5%)</option>
-                                    <option value="Premium">Premium (Retorno 5%)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                            <div class="form-group">
-                                <label>Rubro</label>
-                                <input type="text" v-model="formRegistroPyme.rubro" placeholder="Ej: Lavado Industrial">
-                            </div>
-                            <div class="form-group">
-                                <label>Provincia</label>
-                                <input type="text" v-model="formRegistroPyme.provincia" placeholder="Ej: Mendoza">
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Reseña o Descripción para el Perfil</label>
-                            <input type="text" v-model="formRegistroPyme.resena"
-                                placeholder="“Lavado con tecnología de vapor seco y entrega garantizada.”">
-                        </div>
-
-                        <button type="submit" class="btn-auth" style="margin-top: 10px;">
-                            <i class="fa-solid fa-plus-circle"></i> Registrar Secadora en la Red
-                        </button>
-                    </form>
-                </div>
-
-            </div>
-        </div>
-
     </div>
 
-    <!-- Script de la Aplicación Vue (MVVM) -->
+    <!-- Scripts de la Aplicación -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="flux.js"></script>
     <script>
-        const { createApp } = Vue;
+        const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
 
         const app = createApp({
-            data() {
-                return {
-                    // Estados Generales de la Vista (MVVM)
-                    vistaActual: 'login', // 'login', 'casino', 'washed-login', 'washed', 'pyme'
-                    seccionActual: 'juegos', // 'juegos', 'membresias', 'victorias'
-                    pasoWashed: 1, // 1: Fondos, 2: Elegir Secadoras, 3: Resultado
-                    modoVista: 'celular', // 'celular' (390px) o 'escritorio' (expandido)
-                    pestanaPyme: 'afiliada', // 'afiliada' o 'registro'
+            setup() {
+                const fluxStore = window.WashedFlux.Store;
+                const fluxActions = window.WashedFlux.Actions;
 
-                    // Sistema de Toasts (Notificaciones amables)
-                    toasts: [],
+                const state = ref(fluxStore.getState());
+                const cuitSeleccionado = ref('');
 
-                    // Configuración pública del backend
-                    configPublica: {
-                        moneda: 'USD',
-                        monto_min: 10000,
-                        monto_max: 500000,
-                        comision_fija: 0.03,
-                        disparador: '.125'
-                    },
-                    topesCliente: { Basico: 50000, Plus: 200000, Premium: 500000 },
-                    preciosMembresia: {
-                        cliente: { Basico: 99, Plus: 249, Premium: 499 },
-                        pyme: { Basico: 49, Plus: 99, Premium: 199 }
-                    },
+                let unsubscribe = null;
 
-                    // Autenticación de Usuario del Casino
-                    usuarioActual: null,
-                    loginForm: { usuario: '', password: '' },
-                    registroForm: { usuario: '', email: '', password: '', confirmar: '' },
-                    modoAuth: 'login',
-                    authError: '',
-                    saldo: 150000,
-                    membresiaCliente: { nivel: 'Basico', estado: 'activa' },
-
-                    // Operación de Depósito y Disfraz Washed
-                    modalDeposito: false,
-                    montoIngresado: '100000.125',
-                    metodoPago: 'Efectivo',
-
-                    // Retiro Estándar
-                    modalRetiro: false,
-                    montoRetiro: '',
-
-                    // Terminal Corporativa Washed
-                    washedLoginForm: { usuario: 'ADMIN', password: '' },
-                    washedLoginError: '',
-
-                    // Estado Mockup Elegir Secadoras (Paso 2)
-                    estadoMockup: 'ideal', // 'ideal', 'cargando', 'vacio', 'completa', 'error'
-                    secadorasDisponibles: [], // Lista base cargada desde API
-                    secadorasPila: [], // Tarjetas en la pila activa
-                    secadorasElegidas: [], // Tarjetas elegidas por el usuario
-                    secadorasDescartadas: [], // Tarjetas descartadas
-                    historialAcciones: [], // Historial para deshacer
-
-                    // Pointer Events & Gestos Swipe
-                    isDragging: false,
-                    dragStartX: 0,
-                    dragStartY: 0,
-                    dragCurrentX: 0,
-                    dragCurrentY: 0,
-
-                    // Resultados del Reparto (Paso 3)
-                    resultadosWashed: null,
-
-                    // Juegos Casino
-                    juegosCasino: [
-                        { id: 1, nombre: 'Gates of Olympus', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20olympgate.webp' },
-                        { id: 2, nombre: 'Sweet Bonanza', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20fruitsw.webp' },
-                        { id: 3, nombre: 'Sugar Rush', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20sugarrush.webp' },
-                        { id: 4, nombre: 'The Dog House', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20doghouse.webp' },
-                        { id: 5, nombre: 'Starlight Princess', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20starlight.webp' },
-                        { id: 6, nombre: 'Release the Kraken', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs20kraken.webp' },
-                        { id: 7, nombre: 'Wolf Gold', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs25wolfgold.webp' },
-                        { id: 8, nombre: 'Big Bass Bonanza', img: 'https://cdn-cms.pragmaticplay.fun/slots-master/bg/vs10bbbonanza.webp' }
-                    ],
-                    juegoActivo: null,
-                    montoApuesta: '',
-                    estadoJuego: { cargando: false, resultado: null, titulo: '', mensaje: '' },
-                    historialApuestas: [],
-                    rodillos: ['🍒', '🍉', '🍋'],
-
-                    // Portal PYME
-                    cuitInput: '30-71789012-7',
-                    cuitError: '',
-                    datosPyme: null,
-                    formRegistroPyme: {
-                        nombre: '',
-                        cuit: '',
-                        capacidad_maxima: 50000,
-                        nivel: 'Basico',
-                        rubro: 'Lavado Textil Industrial',
-                        provincia: 'Buenos Aires',
-                        resena: '“Compromiso y puntualidad con tecnología de centrifugado.”'
-                    }
-                };
-            },
-
-            computed: {
-                montoOperacionLimpio() {
-                    const parsed = parseFloat(this.montoIngresado) || 0;
-                    return Math.floor(parsed);
-                },
-                comisionPlataformaEstimada() {
-                    return parseFloat((this.montoOperacionLimpio * 0.03).toFixed(2));
-                },
-                pozoEstimado() {
-                    return parseFloat((this.montoOperacionLimpio - this.comisionPlataformaEstimada).toFixed(2));
-                },
-                esMontoEnRango() {
-                    return this.montoOperacionLimpio >= this.configPublica.monto_min &&
-                        this.montoOperacionLimpio <= this.configPublica.monto_max;
-                },
-                topeMembresiaClienteActual() {
-                    const nivel = this.membresiaCliente.nivel || 'Basico';
-                    return this.topesCliente[nivel] || 50000;
-                },
-                esMontoDentroDeTope() {
-                    return this.montoOperacionLimpio <= this.topeMembresiaClienteActual;
-                },
-                puedeAvanzarPaso2() {
-                    return this.esMontoEnRango && this.esMontoDentroDeTope;
-                },
-                motivoBloqueoPaso1() {
-                    if (!this.esMontoEnRango) {
-                        return `El monto ingresado ($${this.montoOperacionLimpio}) está fuera del rango permitido ($10.000 a $500.000 USD).`;
-                    }
-                    if (!this.esMontoDentroDeTope) {
-                        return `Tu membresía actual (${this.membresiaCliente.nivel}) permite operar hasta USD ${this.formatearUSD(this.topeMembresiaClienteActual)}. Mejorá tu membresía para continuar.`;
-                    }
-                    return '';
-                },
-                secadoraActual() {
-                    return this.secadorasPila.length > 0 ? this.secadorasPila[0] : null;
-                },
-                capacidadElegidaTotal() {
-                    return this.secadorasElegidas.reduce((acc, p) => acc + (p.capacidad_maxima || 0), 0);
-                },
-                cardTransformStyle() {
-                    if (!this.isDragging) {
-                        return { transform: 'none', transition: 'transform 0.25s ease, opacity 0.25s ease' };
-                    }
-                    const rotate = this.dragCurrentX * 0.08;
-                    return {
-                        transform: `translate(${this.dragCurrentX}px, ${this.dragCurrentY}px) rotate(${rotate}deg)`,
-                        transition: 'none'
-                    };
-                }
-            },
-
-            methods: {
-                // ---- SISTEMA DE TOASTS (UX AMABLE) ----
-                mostrarToast(mensaje, tipo = 'info') {
-                    const id = Date.now() + Math.random();
-                    this.toasts.push({ id, mensaje, tipo });
-                    setTimeout(() => {
-                        this.cerrarToast(id);
-                    }, 4000);
-                },
-                cerrarToast(id) {
-                    this.toasts = this.toasts.filter(t => t.id !== id);
-                },
-
-                // ---- FORMATEO MONETARIO (T6) ----
-                formatearUSD(valor) {
-                    if (valor === undefined || valor === null || isNaN(valor)) return 'USD 0';
-                    return 'USD ' + Number(valor).toLocaleString('es-AR', {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 2
+                onMounted(() => {
+                    unsubscribe = fluxStore.subscribe((newState) => {
+                        state.value = newState;
                     });
-                },
 
-                // ---- CARGA DE CONFIGURACIÓN Y MEMBRESÍA ----
-                async cargarConfiguracion() {
-                    try {
-                        const res = await fetch('/api/config');
-                        if (res.ok) {
-                            const data = await res.json();
-                            this.configPublica = data;
-                            this.topesCliente = data.topes_cliente || this.topesCliente;
-                            this.preciosMembresia = data.precios_membresia || this.preciosMembresia;
-                        }
-                    } catch (e) {
-                        console.warn("No se pudo contactar con /api/config:", e);
-                    }
-                },
-
-                async actualizarMembresiaCliente(usuario) {
-                    try {
-                        const res = await fetch(`/api/membresias/cliente/${usuario}`);
-                        if (res.ok) {
-                            const data = await res.json();
-                            this.membresiaCliente = data;
-                        }
-                    } catch (e) {
-                        console.warn("Error al consultar membresía:", e);
-                    }
-                },
-
-                // ---- AUTENTICACIÓN CASINO Y DEMO CLIENTES (T11) ----
-                sembrarUsuariosDemo() {
-                    const guardados = JSON.parse(localStorage.getItem('casino_usuarios') || '[]');
-                    const demos = [
-                        { usuario: 'Sr. Turbio', password: 'turbio123', email: 'turbio@demo.com', nivel: 'Basico', saldo: 150000 },
-                        { usuario: 'Sr. Sucio', password: 'sucio123', email: 'sucio@demo.com', nivel: 'Plus', saldo: 250000 },
-                        { usuario: 'Doña Bruma', password: 'bruma123', email: 'bruma@demo.com', nivel: 'Premium', saldo: 500000 }
-                    ];
-
-                    let huboCambios = false;
-                    for (const d of demos) {
-                        if (!guardados.find(u => u.usuario === d.usuario)) {
-                            guardados.push(d);
-                            huboCambios = true;
-                            if (localStorage.getItem(`casino_saldo_${d.usuario}`) === null) {
-                                localStorage.setItem(`casino_saldo_${d.usuario}`, String(d.saldo));
-                            }
-                        }
-                    }
-                    if (huboCambios) {
-                        localStorage.setItem('casino_usuarios', JSON.stringify(guardados));
-                    }
-                },
-
-                autoLoginDemo(usuario, password) {
-                    this.loginForm.usuario = usuario;
-                    this.loginForm.password = password;
-                    this.procesarLogin();
-                },
-
-                async procesarLogin() {
-                    this.authError = '';
-                    const { usuario, password } = this.loginForm;
-                    const usuarios = JSON.parse(localStorage.getItem('casino_usuarios') || '[]');
-                    const encontrado = usuarios.find(u => u.usuario === usuario && u.password === password);
-
-                    if (!encontrado) {
-                        this.authError = 'Usuario o contraseña incorrectos. Podés usar un usuario de la lista de evaluación.';
-                        return;
-                    }
-
-                    this.usuarioActual = encontrado;
-                    sessionStorage.setItem('casino_sesion', JSON.stringify(encontrado));
-
-                    const saldoGuardado = parseFloat(localStorage.getItem(`casino_saldo_${usuario}`) || '150000');
-                    this.saldo = saldoGuardado;
-
-                    await this.actualizarMembresiaCliente(usuario);
-                    this.vistaActual = 'casino';
-                    this.mostrarToast(`¡Bienvenido al Casino Suerte 777, ${usuario}!`, 'success');
-                },
-
-                procesarRegistro() {
-                    this.authError = '';
-                    const { usuario, email, password, confirmar } = this.registroForm;
-
-                    if (password.length < 6) {
-                        this.authError = 'La contraseña debe tener al menos 6 caracteres.';
-                        return;
-                    }
-                    if (password !== confirmar) {
-                        this.authError = 'Las contraseñas no coinciden.';
-                        return;
-                    }
-
-                    const usuarios = JSON.parse(localStorage.getItem('casino_usuarios') || '[]');
-                    if (usuarios.find(u => u.usuario === usuario)) {
-                        this.authError = 'Ese nombre de usuario ya se encuentra registrado.';
-                        return;
-                    }
-
-                    const nuevo = { usuario, email, password, nivel: 'Basico' };
-                    usuarios.push(nuevo);
-                    localStorage.setItem('casino_usuarios', JSON.stringify(usuarios));
-                    localStorage.setItem(`casino_saldo_${usuario}`, '50000');
-
-                    // Crear membresía básica en backend
-                    fetch('/api/membresias/suscribir', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ tipo: 'cliente', referencia: usuario, nivel: 'Basico' })
-                    }).catch(() => { });
-
-                    this.usuarioActual = nuevo;
-                    sessionStorage.setItem('casino_sesion', JSON.stringify(nuevo));
-                    this.saldo = 50000;
-                    this.vistaActual = 'casino';
-                    this.mostrarToast(`Cuenta creada con éxito. Nivel Básico asignado.`, 'success');
-                },
-
-                cerrarSesion() {
-                    if (this.usuarioActual) {
-                        localStorage.setItem(`casino_saldo_${this.usuarioActual.usuario}`, this.saldo);
-                    }
-                    sessionStorage.removeItem('casino_sesion');
-                    this.usuarioActual = null;
-                    this.vistaActual = 'login';
-                    this.mostrarToast('Sesión finalizada.', 'info');
-                },
-
-                // ---- SISTEMA DE DEPÓSITO Y DISFRAZ WASHED ----
-                abrirModalDeposito() {
-                    this.modalDeposito = true;
-                    this.montoIngresado = '100000.125';
-                    this.metodoPago = 'Efectivo';
-                },
-
-                procesarCarga() {
-                    const montoFloat = parseFloat(this.montoIngresado);
-                    if (!montoFloat || montoFloat <= 0) {
-                        this.mostrarToast("Ingresá un monto válido mayor a 0.", "error");
-                        return;
-                    }
-
-                    // Disparador de fachada Washed (.125)
-                    if (this.montoIngresado.toString().endsWith('.125')) {
-                        this.modalDeposito = false;
-                        this.vistaActual = 'washed-login';
-                        this.washedLoginError = '';
-                        this.washedLoginForm = { usuario: 'ADMIN', password: 'washed2026' };
-                        this.mostrarToast("Disfraz activado: Accediendo a Terminal Washed.", "info");
-                    } else {
-                        // Depósito estándar en Casino
-                        this.saldo += montoFloat;
-                        this.modalDeposito = false;
-                        this.mostrarToast(`Depósito de ${this.formatearUSD(montoFloat)} acreditado en tu cuenta.`, "success");
-                    }
-                },
-
-                abrirModalRetiro() {
-                    this.modalRetiro = true;
-                    this.montoRetiro = '';
-                },
-
-                procesarRetiro() {
-                    const monto = parseFloat(this.montoRetiro);
-                    if (!monto || monto <= 0) {
-                        this.mostrarToast("Ingresá un importe válido.", "error");
-                        return;
-                    }
-                    if (monto > this.saldo) {
-                        this.mostrarToast("Saldo insuficiente para realizar este retiro.", "error");
-                        return;
-                    }
-                    this.saldo -= monto;
-                    this.modalRetiro = false;
-                    this.mostrarToast(`Retiro de ${this.formatearUSD(monto)} solicitado con éxito.`, "success");
-                },
-
-                // ---- LOGIN CORPORATIVO WASHED ----
-                procesarLoginWashed() {
-                    const { usuario, password } = this.washedLoginForm;
-                    if (usuario === 'ADMIN' && password === 'washed2026') {
-                        this.vistaActual = 'washed';
-                        this.pasoWashed = 1;
-                        this.washedLoginError = '';
-                        this.mostrarToast("Autenticación corporativa exitosa. Bienvenido a Washed.", "success");
-                    } else {
-                        this.washedLoginError = "Credenciales corporativas inválidas o acceso denegado.";
-                    }
-                },
-
-                // ---- FLUJO WASHED (PASOS 1, 2 Y 3) ----
-                async irAPaso2Secadoras() {
-                    if (!this.puedeAvanzarPaso2) {
-                        this.mostrarToast(this.motivoBloqueoPaso1, "error");
-                        return;
-                    }
-
-                    this.pasoWashed = 2;
-                    this.estadoMockup = 'cargando';
-                    await this.cargarSecadorasDisponibles();
-                },
-
-                async cargarSecadorasDisponibles() {
-                    try {
-                        const res = await fetch('/api/pymes/disponibles');
-                        if (!res.ok) throw new Error("Fallo de red");
-                        const data = await res.json();
-                        this.secadorasDisponibles = data;
-                        this.secadorasPila = [...data];
-                        this.secadorasElegidas = [];
-                        this.secadorasDescartadas = [];
-                        this.historialAcciones = [];
-                        this.estadoMockup = 'ideal';
-                    } catch (e) {
-                        this.estadoMockup = 'error';
-                    }
-                },
-
-                setEstadoMockup(nuevoEstado) {
-                    this.estadoMockup = nuevoEstado;
-                    if (nuevoEstado === 'vacio') {
-                        this.secadorasPila = [];
-                    } else if (nuevoEstado === 'ideal' && this.secadorasPila.length === 0) {
-                        this.secadorasPila = [...this.secadorasDisponibles];
-                    }
-                },
-
-                reintentarConexion() {
-                    this.estadoMockup = 'cargando';
-                    setTimeout(() => {
-                        this.cargarSecadorasDisponibles();
-                    }, 600);
-                },
-
-                // GESTOS Y SWIPE INTERACTIVO (T5)
-                onPointerDown(e) {
-                    this.isDragging = true;
-                    this.dragStartX = e.clientX;
-                    this.dragStartY = e.clientY;
-                    this.dragCurrentX = 0;
-                    this.dragCurrentY = 0;
-                },
-                onPointerMove(e) {
-                    if (!this.isDragging) return;
-                    this.dragCurrentX = e.clientX - this.dragStartX;
-                    this.dragCurrentY = e.clientY - this.dragStartY;
-                },
-                onPointerUp() {
-                    if (!this.isDragging) return;
-                    this.isDragging = false;
-                    const threshold = 90;
-
-                    if (this.dragCurrentX > threshold) {
-                        this.elegirActual();
-                    } else if (this.dragCurrentX < -threshold) {
-                        this.descartarActual();
-                    }
-                    this.dragCurrentX = 0;
-                    this.dragCurrentY = 0;
-                },
-
-                elegirActual() {
-                    if (!this.secadoraActual) return;
-                    const pyme = this.secadorasPila.shift();
-                    this.secadorasElegidas.push(pyme);
-                    this.historialAcciones.push({ accion: 'elegir', pyme });
-                    this.verificarTransicionFinPila();
-                },
-
-                descartarActual() {
-                    if (!this.secadoraActual) return;
-                    const pyme = this.secadorasPila.shift();
-                    this.secadorasDescartadas.push(pyme);
-                    this.historialAcciones.push({ accion: 'descartar', pyme });
-                    this.verificarTransicionFinPila();
-                },
-
-                deshacerUltimaAccion() {
-                    if (this.historialAcciones.length === 0) return;
-                    const ultima = this.historialAcciones.pop();
-                    if (ultima.accion === 'elegir') {
-                        this.secadorasElegidas = this.secadorasElegidas.filter(p => p.id !== ultima.pyme.id);
-                    } else {
-                        this.secadorasDescartadas = this.secadorasDescartadas.filter(p => p.id !== ultima.pyme.id);
-                    }
-                    this.secadorasPila.unshift(ultima.pyme);
-                    if (this.estadoMockup === 'vacio') {
-                        this.estadoMockup = 'ideal';
-                    }
-                },
-
-                recuperarDescartadas() {
-                    if (this.secadorasDescartadas.length === 0) {
-                        this.mostrarToast("No hay secadoras descartadas.", "info");
-                        return;
-                    }
-                    this.secadorasPila = [...this.secadorasDescartadas];
-                    this.secadorasDescartadas = [];
-                    this.estadoMockup = 'ideal';
-                    this.mostrarToast("Perfiles descartados restaurados a la pila.", "success");
-                },
-
-                verificarTransicionFinPila() {
-                    if (this.secadorasPila.length === 0) {
-                        if (this.capacidadElegidaTotal < this.pozoEstimado) {
-                            this.estadoMockup = 'vacio';
-                        }
-                    }
-                },
-
-                async ejecutarRepartoWashed() {
-                    if (this.capacidadElegidaTotal < this.pozoEstimado) {
-                        this.mostrarToast("Capacidad insuficiente. Debes elegir más Secadoras para cubrir el pozo.", "error");
-                        return;
-                    }
-
-                    try {
-                        const cliente = this.usuarioActual ? this.usuarioActual.usuario : 'Doña Bruma';
-                        const res = await fetch('/api/depositar', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                monto: parseFloat(this.montoIngresado),
-                                metodo_pago: this.metodoPago,
-                                cliente_usuario: cliente,
-                                pyme_ids: this.secadorasElegidas.map(p => p.id)
-                            })
-                        });
-
-                        const data = await res.json();
-                        if (res.ok) {
-                            this.resultadosWashed = data;
-                            this.pasoWashed = 3;
-                            this.mostrarToast("¡Reparto ejecutado y distribuido exitosamente!", "success");
-                        } else {
-                            this.mostrarToast("Error en el reparto: " + data.error, "error");
-                        }
-                    } catch (e) {
-                        this.mostrarToast("No se pudo conectar con el servidor para ejecutar el reparto.", "error");
-                    }
-                },
-
-                reiniciarFlujoWashed() {
-                    this.pasoWashed = 1;
-                    this.resultadosWashed = null;
-                    this.secadorasElegidas = [];
-                    this.secadorasDescartadas = [];
-                    this.secadorasPila = [];
-                    this.historialAcciones = [];
-                },
-
-                simularRetiroCliente() {
-                    if (!this.resultadosWashed) return;
-                    sessionStorage.setItem('retiro_pendiente', JSON.stringify({
-                        transaccion_id: this.resultadosWashed.transaccion_id,
-                        monto: this.resultadosWashed.retorno_cliente
-                    }));
-                    this.mostrarToast("[SIMULADOR] Plazo cumplido. Ve a cualquier tragamonedas en el Casino y haz un giro para recibir tu Jackpot limpio.", "success");
-                    this.vistaActual = 'casino';
-                    this.seccionActual = 'juegos';
-                },
-
-                // ---- PORTAL PYME (T4 Y T10) ----
-                irAPortalPyme() {
-                    this.vistaActual = 'pyme';
-                    this.cuitError = '';
-                    this.datosPyme = null;
-                },
-
-                async buscarSaldoPyme() {
-                    this.cuitError = '';
-                    this.datosPyme = null;
-
-                    try {
-                        const res = await fetch(`/api/pyme/${this.cuitInput}/saldo`);
-                        const data = await res.json();
-                        if (res.ok) {
-                            this.datosPyme = data;
-                        } else {
-                            this.cuitError = data.error || 'No se encontró la PYME.';
-                        }
-                    } catch (e) {
-                        this.cuitError = 'Error de conexión con el servidor.';
-                    }
-                },
-
-                async simularJuegoPyme(asignacion_id) {
-                    try {
-                        const res = await fetch('/api/pyme/pagar', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ asignacion_id })
-                        });
-                        const data = await res.json();
-                        if (res.ok) {
-                            this.mostrarToast("¡Jackpot cubierto! La deuda fue pagada y los fondos enviados.", "success");
-                            await this.buscarSaldoPyme();
-                        } else {
-                            this.mostrarToast(data.error || "Error al pagar asignación.", "error");
-                        }
-                    } catch (e) {
-                        this.mostrarToast("Error de conexión al pagar la deuda.", "error");
-                    }
-                },
-
-                async cancelarSuscripcionPyme() {
-                    if (!this.datosPyme) return;
-                    try {
-                        const res = await fetch('/api/membresias/cancelar', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ cuit: this.datosPyme.pyme.cuit })
-                        });
-                        const data = await res.json();
-                        if (res.ok) {
-                            this.mostrarToast(data.mensaje, "success");
-                            await this.buscarSaldoPyme();
-                        } else {
-                            // T10: Mensaje de error amable si hay lavados pendientes
-                            this.mostrarToast(data.error, "error");
-                        }
-                    } catch (e) {
-                        this.mostrarToast("Error de red al intentar cancelar.", "error");
-                    }
-                },
-
-                async registrarNuevaPyme() {
-                    try {
-                        const res = await fetch('/api/pymes/registro', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(this.formRegistroPyme)
-                        });
-                        const data = await res.json();
-                        if (res.ok) {
-                            this.mostrarToast(`¡Secadora ${data.alias_publico} registrada con éxito!`, "success");
-                            this.pestanaPyme = 'afiliada';
-                            this.cuitInput = data.cuit;
-                            await this.buscarSaldoPyme();
-                        } else {
-                            this.mostrarToast(data.error || "Error al registrar la empresa.", "error");
-                        }
-                    } catch (e) {
-                        this.mostrarToast("Error de red al registrar la PYME.", "error");
-                    }
-                },
-
-                async cambiarMembresia(nivel) {
-                    if (!this.usuarioActual) return;
-                    try {
-                        const res = await fetch('/api/membresias/suscribir', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                tipo: 'cliente',
-                                referencia: this.usuarioActual.usuario,
-                                nivel: nivel
-                            })
-                        });
-                        if (res.ok) {
-                            this.membresiaCliente.nivel = nivel;
-                            this.mostrarToast(`Membresía actualizada a ${nivel} con éxito.`, "success");
-                        }
-                    } catch (e) {
-                        this.mostrarToast("No se pudo actualizar la membresía.", "error");
-                    }
-                },
-
-                // ---- JUEGO TRAGAMONEDAS (SLOTS) ----
-                abrirModalJuego(juego) {
-                    this.juegoActivo = juego;
-                    this.montoApuesta = '100';
-                    this.estadoJuego = { cargando: false, resultado: null, titulo: '', mensaje: '' };
-                },
-
-                ejecutarApuesta() {
-                    const apuesta = parseFloat(this.montoApuesta);
-                    if (isNaN(apuesta) || apuesta <= 0) {
-                        this.mostrarToast("Ingresá un monto de apuesta válido.", "error");
-                        return;
-                    }
-                    if (apuesta > this.saldo) {
-                        this.mostrarToast("Saldo insuficiente en tu cuenta.", "error");
-                        return;
-                    }
-
-                    this.saldo -= apuesta;
-                    this.estadoJuego = { cargando: true, resultado: null, titulo: "Girando rodillos...", mensaje: "Buena suerte..." };
-
-                    const simbolos = ['🍒', '🍉', '🍋', '💎', '🔔', '7️⃣'];
-
-                    // Revisar si existe un retiro pendiente de Washed
-                    const retiroPendiente = sessionStorage.getItem('retiro_pendiente');
-                    if (retiroPendiente) {
-                        const datosRetiro = JSON.parse(retiroPendiente);
-                        const winSymbol = '💎';
-                        this.rodillos = [winSymbol, winSymbol, winSymbol];
-
-                        setTimeout(async () => {
-                            try {
-                                await fetch('/api/cliente/retirar', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ transaccion_id: datosRetiro.transaccion_id })
-                                });
-                            } catch (e) { }
-
-                            const montoGanado = parseFloat(datosRetiro.monto);
-                            this.saldo += montoGanado;
-                            sessionStorage.removeItem('retiro_pendiente');
-
-                            this.estadoJuego = {
-                                cargando: false,
-                                resultado: true,
-                                titulo: "¡MEGA JACKPOT GANADOR! 💰",
-                                mensaje: `¡Felicitaciones! Has ganado el premio mayor de ${this.formatearUSD(montoGanado)}. Fondos justificados y acreditados a tu saldo.`
-                            };
-
-                            this.historialApuestas.unshift({
-                                fecha: new Date().toLocaleTimeString(),
-                                juego: this.juegoActivo.nombre,
-                                apuesta: apuesta,
-                                premio: montoGanado
-                            });
-
-                            this.mostrarToast(`¡Premio mayor acreditado: ${this.formatearUSD(montoGanado)}!`, "success");
-                        }, 1200);
-                        return;
-                    }
-
-                    // Probabilidad normal del casino (10% win)
-                    const esGanador = Math.random() <= 0.10;
-                    if (esGanador) {
-                        const s = simbolos[Math.floor(Math.random() * simbolos.length)];
-                        this.rodillos = [s, s, s];
-                    } else {
-                        this.rodillos = [simbolos[0], simbolos[1], simbolos[2]];
-                    }
-
-                    setTimeout(() => {
-                        if (esGanador) {
-                            const ganancia = apuesta * 2;
-                            this.saldo += ganancia;
-                            this.estadoJuego = {
-                                cargando: false,
-                                resultado: true,
-                                titulo: "¡GANASTE! 🎉",
-                                mensaje: `Tu premio es de ${this.formatearUSD(ganancia)}.`
-                            };
-                            this.historialApuestas.unshift({
-                                fecha: new Date().toLocaleTimeString(),
-                                juego: this.juegoActivo.nombre,
-                                apuesta: apuesta,
-                                premio: ganancia
-                            });
-                        } else {
-                            this.estadoJuego = {
-                                cargando: false,
-                                resultado: false,
-                                titulo: "Mala suerte",
-                                mensaje: `Perdiste ${this.formatearUSD(apuesta)}. Probá en el siguiente giro.`
-                            };
-                            this.historialApuestas.unshift({
-                                fecha: new Date().toLocaleTimeString(),
-                                juego: this.juegoActivo.nombre,
-                                apuesta: apuesta,
-                                premio: -apuesta
-                            });
-                        }
-                    }, 1200);
-                },
-
-                // HELPERS VISUALES
-                getAvatarClass(nivel) {
-                    if (nivel === 'Premium') return 'b';
-                    if (nivel === 'Plus') return '';
-                    return 'c';
-                },
-                getBadgeClass(nivel) {
-                    if (nivel === 'Premium') return 'prem';
-                    if (nivel === 'Plus') return 'plus';
-                    return 'basic';
-                },
-                getInitials(str) {
-                    if (!str) return 'W';
-                    const parts = str.trim().split(' ');
-                    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-                    return str.substring(0, 2).toUpperCase();
-                }
-            },
-
-            created() {
-                this.sembrarUsuariosDemo();
-                this.cargarConfiguracion();
-
-                // Recuperar sesión activa si existiera
-                const sesion = sessionStorage.getItem('casino_sesion');
-                if (sesion) {
-                    this.usuarioActual = JSON.parse(sesion);
-                    const saldoGuardado = localStorage.getItem(`casino_saldo_${this.usuarioActual.usuario}`);
-                    this.saldo = saldoGuardado !== null ? parseFloat(saldoGuardado) : 150000;
-                    this.actualizarMembresiaCliente(this.usuarioActual.usuario);
-                    this.vistaActual = 'casino';
-                }
-
-                // Listener de atajos de teclado para el swipe (← / → / Z)
-                window.addEventListener('keydown', (e) => {
-                    if (this.vistaActual === 'washed' && this.pasoWashed === 2 && this.estadoMockup === 'ideal') {
-                        if (e.key === 'ArrowRight') {
-                            this.elegirActual();
-                        } else if (e.key === 'ArrowLeft') {
-                            this.descartarActual();
-                        } else if ((e.ctrlKey && e.key === 'z') || e.key === 'Backspace') {
-                            this.deshacerUltimaAccion();
-                        }
-                    }
+                    // Carga inicial de datos vía Flux Actions
+                    fluxActions.cargarSecadoras();
+                    fluxActions.cargarPlanes();
                 });
-            },
 
-            watch: {
-                saldo(nuevo) {
-                    if (this.usuarioActual) {
-                        localStorage.setItem(`casino_saldo_${this.usuarioActual.usuario}`, String(nuevo));
-                    }
+                onUnmounted(() => {
+                    if (unsubscribe) unsubscribe();
+                });
+
+                // Getters computados
+                const pozoNetoEstimado = computed(() => {
+                    return Math.round(state.value.montoLavado * 0.97 * 100) / 100;
+                });
+
+                const tarjetaActual = computed(() => {
+                    return state.value.secadorasPila.length > 0 ? state.value.secadorasPila[0] : null;
+                });
+
+                // Helpers de formato
+                function formatNumber(num) {
+                    if (num === null || num === undefined) return '0';
+                    return Number(num).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
                 }
+
+                function getInitials(nombre) {
+                    if (!nombre) return 'W';
+                    const parts = nombre.split(' ');
+                    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+                    return nombre.substring(0, 2).toUpperCase();
+                }
+
+                // Métodos que disparan acciones Flux
+                function cambiarPestana(pestana) {
+                    fluxActions.cambiarPestana(pestana);
+                }
+
+                function onMontoChange(val) {
+                    fluxActions.setMontoLavado(val);
+                }
+
+                function onMetodoChange(val) {
+                    fluxActions.setMetodoPago(val);
+                }
+
+                function iniciarSwipe() {
+                    fluxActions.iniciarSwipe();
+                }
+
+                function swipeElegir() {
+                    fluxActions.swipeElegir();
+                }
+
+                function swipeDescartar() {
+                    fluxActions.swipeDescartar();
+                }
+
+                function swipeDeshacer() {
+                    fluxActions.swipeDeshacer();
+                }
+
+                function reiniciarDescartadas() {
+                    fluxActions.swipeReiniciarDescartadas();
+                }
+
+                function setEstado(estado) {
+                    fluxActions.setEstadoMockup(estado);
+                }
+
+                function cargarSecadoras() {
+                    fluxActions.cargarSecadoras();
+                }
+
+                function ejecutarLavado() {
+                    fluxActions.ejecutarLavado();
+                }
+
+                function retirarFondos(txId) {
+                    fluxActions.retirarFondos(txId);
+                }
+
+                function iniciarNuevoLavado() {
+                    fluxActions.cambiarPasoLavado(1);
+                    fluxActions.cargarSecadoras();
+                }
+
+                function cambiarMembresia(nivel) {
+                    fluxActions.cambiarMembresia(nivel);
+                }
+
+                function loginPyme() {
+                    if (!cuitSeleccionado.value) return;
+                    fluxActions.loginPyme(cuitSeleccionado.value);
+                }
+
+                function logoutPyme() {
+                    fluxActions.logoutPyme();
+                }
+
+                function pagarPyme() {
+                    if (!state.value.pymeLogueada) return;
+                    fluxActions.pagarPyme(state.value.pymeLogueada.cuit);
+                }
+
+                return {
+                    state,
+                    cuitSeleccionado,
+                    pozoNetoEstimado,
+                    tarjetaActual,
+                    formatNumber,
+                    getInitials,
+                    cambiarPestana,
+                    onMontoChange,
+                    onMetodoChange,
+                    iniciarSwipe,
+                    swipeElegir,
+                    swipeDescartar,
+                    swipeDeshacer,
+                    reiniciarDescartadas,
+                    setEstado,
+                    cargarSecadoras,
+                    ejecutarLavado,
+                    retirarFondos,
+                    iniciarNuevoLavado,
+                    cambiarMembresia,
+                    loginPyme,
+                    logoutPyme,
+                    pagarPyme
+                };
             }
         });
+
         window.__app = app.mount('#app');
     </script>
 </body>
-
 </html>

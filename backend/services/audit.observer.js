@@ -1,37 +1,55 @@
 /**
  * Archivo: backend/services/audit.observer.js
- * Patrón: Observer (Concrete Observer).
- * Por qué: Escucha eventos del sistema ('reparto:completado', 'pago:registrado', 'membresia:cambiada')
- * y genera registros de auditoría y métricas sin interferir en el flujo de ejecución principal.
+ * Patrón: Observer (Comportamiento)
+ * Propósito: Observador concreto que escucha eventos del WashedEventBus
+ * y registra en bitácora de auditoría las operaciones financieras críticas.
  */
 
-const eventBus = require('./events');
+class AuditObserver {
+    constructor(eventBus) {
+        this.eventBus = eventBus;
+        this.historial = [];
+        this.iniciarSuscripciones();
+    }
 
-function registrarObservadoresAuditoria() {
-    eventBus.on('reparto:completado', (datos) => {
-        console.log(`[OBSERVER - AUDITORÍA] Reparto ejecutado exitosamente:
-         - Tx ID: ${datos.transaccion_id}
-         - Cliente: ${datos.cliente_usuario}
-         - Monto original: USD ${datos.monto_original}
-         - Pozo distribuido: USD ${datos.pozo}
-         - Secadoras participantes: ${datos.asignaciones.length}
-         - Plazo asignado: ${datos.plazo_meses} meses`);
-    });
+    iniciarSuscripciones() {
+        this.eventBus.on('reparto:completado', (datos) => this.onRepartoCompletado(datos));
+        this.eventBus.on('match:secadora', (datos) => this.onMatchSecadora(datos));
+        this.eventBus.on('pago:registrado', (datos) => this.onPagoRegistrado(datos));
+        this.eventBus.on('membresia:cambiada', (datos) => this.onMembresiaCambiada(datos));
+    }
 
-    eventBus.on('pago:registrado', (datos) => {
-        console.log(`[OBSERVER - AUDITORÍA] Deuda de lavado cubierta por PYME:
-         - Asignación ID: ${datos.asignacion_id}
-         - CUIT / PYME: ${datos.pyme_nombre || datos.pyme_id}
-         - Estado: Pagado (Lavado completado)`);
-    });
+    onRepartoCompletado(tx) {
+        const registro = {
+            tipo: 'REPARTO_LAVADO',
+            txId: tx.transaccion_id,
+            monto: tx.monto_original,
+            pozo: tx.pozo,
+            comisionPlataforma: tx.comision_plataforma,
+            retornoPymes: tx.retorno_pymes_total,
+            retornoCliente: tx.retorno_cliente,
+            secadorasAsignadas: tx.asignaciones ? tx.asignaciones.length : 0,
+            timestamp: new Date().toISOString()
+        };
+        this.historial.push(registro);
+        console.log(`[AUDIT OBSERVER] 🧺 Lavado Ejecutado: ${tx.transaccion_id} | Pozo: USD ${tx.pozo} | Asignado a ${registro.secadorasAsignadas} secadoras.`);
+    }
 
-    eventBus.on('membresia:cambiada', (datos) => {
-        console.log(`[OBSERVER - AUDITORÍA] Cambio en membresía:
-         - Tipo: ${datos.tipo}
-         - Referencia: ${datos.referencia}
-         - Nuevo Estado/Nivel: ${datos.estado || datos.nivel}
-         - Evento: ${datos.accion}`);
-    });
+    onMatchSecadora(datos) {
+        console.log(`[AUDIT OBSERVER] 💖 Match Secadora: PyME CUIT ${datos.pymeCuit} agregada al carrito de lavado.`);
+    }
+
+    onPagoRegistrado(pago) {
+        console.log(`[AUDIT OBSERVER] 💰 Pago a Secadora Registrado: Asignación #${pago.asignacionId} | Monto: USD ${pago.monto}`);
+    }
+
+    onMembresiaCambiada(m) {
+        console.log(`[AUDIT OBSERVER] 👑 Membresía Actualizada: ${m.tipo} [${m.referencia}] -> Nivel: ${m.nivel}`);
+    }
+
+    getHistorial() {
+        return [...this.historial];
+    }
 }
 
-module.exports = { registrarObservadoresAuditoria };
+module.exports = AuditObserver;

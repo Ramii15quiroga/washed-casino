@@ -16,6 +16,9 @@ Thumbs.db
 *.bkp
 .$*
 
+# Backups y versiones archivadas
+backup_version_casino/
+
 # Material de apoyo externo, apuntes de cátedra y scripts auxiliares
 documentacion_y_material_apoyo/
 *.py

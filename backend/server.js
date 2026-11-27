@@ -1,38 +1,42 @@
 /**
  * Archivo: backend/server.js
  * Propósito: Punto de entrada del servidor Express.
- * Patrón: Ensamblador de Inyección de Dependencias (Dependency Injection Root) y Router MVC.
- * Por qué: Configura middlewares, inicializa repositorios y servicios inyectándoles sus dependencias,
- * monta las rutas y levanta el servidor web.
+ * Patrones aplicados:
+ *  - Dependency Injection (DI Root / Assembler)
+ *  - Singleton (Database, Config, EventBus)
+ *  - MVC (Routers y Controladores)
+ *  - Observer (Auditoría suscrita a eventos)
+ *  - Factory Method (Instanciación de Membresías)
+ *  - Decorator (Pipeline de cálculo de liquidación)
  */
 
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
+// 1. Singletons
 const config = require('./config');
-const { db, inicializarDB } = require('./database');
+const { db } = require('./database');
+const { eventBus } = require('./services/events');
 const { sembrarDatos } = require('./seed');
 
-// Repositorios
+// 2. Repositorios (Capa Modelo)
 const PymesRepository = require('./repositories/pymes.repo');
 const AsignacionesRepository = require('./repositories/asignaciones.repo');
 const MembresiasRepository = require('./repositories/membresias.repo');
 const TransaccionesRepository = require('./repositories/transacciones.repo');
 
-// Servicios y Patrones
-const { ComisionesService, FijaPlatformCommissionStrategy, NivelPymeReturnStrategy } = require('./services/comisiones.service');
-const eventBus = require('./services/events');
-const { registrarObservadoresAuditoria } = require('./services/audit.observer');
-const { createRepartoService } = require('./services/reparto.service');
-const { createMembresiasService } = require('./services/membresias.service');
+// 3. Servicios y Patrones (Observer, Decorator, Factory Method)
+const AuditObserver = require('./services/audit.observer');
+const RepartoService = require('./services/reparto.service');
+const MembresiasService = require('./services/membresias.service');
 
-// Controladores
+// 4. Controladores (Capa Controlador - MVC)
 const { createDepositosController } = require('./controllers/depositos.controller');
 const { createPymesController } = require('./controllers/pymes.controller');
 const { createMembresiasController } = require('./controllers/membresias.controller');
 
-// Rutas
+// 5. Rutas (Capa Router - MVC)
 const { createDepositosRouter } = require('./routes/depositos.routes');
 const { createPymesRouter } = require('./routes/pymes.routes');
 const { createMembresiasRouter } = require('./routes/membresias.routes');
@@ -40,48 +44,43 @@ const { createConfigRouter } = require('./routes/config.routes');
 
 const app = express();
 
-// Middlewares
+// Middlewares estándar
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
-// Inicializar observador de auditoría (Observer Pattern)
-registrarObservadoresAuditoria();
+// ==========================================
+// ENSAMBLADOR DE DEPENDENCY INJECTION (DI ROOT)
+// ==========================================
 
-// Ensamblado de dependencias (Dependency Injection Container)
+// Observador de Auditoría (Observer)
+const auditObserver = new AuditObserver(eventBus);
+
+// Instanciación de Repositorios (Model)
 const pymesRepo = new PymesRepository(db);
 const asignacionesRepo = new AsignacionesRepository(db);
 const membresiasRepo = new MembresiasRepository(db);
 const transaccionesRepo = new TransaccionesRepository(db);
 
-const comisionesService = new ComisionesService({
-    platformStrategy: new FijaPlatformCommissionStrategy(config.COMISION_PLATAFORMA),
-    pymeStrategy: new NivelPymeReturnStrategy(config.RETORNO_PYME)
-});
-
-const repartoService = createRepartoService({
-    config,
-    pymesRepo,
-    asignacionesRepo,
+// Inyección de dependencias en Servicios
+const repartoService = new RepartoService(
     transaccionesRepo,
-    membresiasRepo,
-    comisionesService,
-    eventBus,
-    db
-});
-
-const membresiasService = createMembresiasService({
-    config,
-    membresiasRepo,
     asignacionesRepo,
     pymesRepo,
-    eventBus
-});
+    eventBus,
+    config
+);
 
+const membresiasService = new MembresiasService(
+    membresiasRepo,
+    eventBus
+);
+
+// Inyección de dependencias en Controladores (MVC)
 const depositosController = createDepositosController({
     repartoService,
     transaccionesRepo,
-    eventBus
+    pymesRepo
 });
 
 const pymesController = createPymesController({
@@ -101,25 +100,32 @@ app.use('/api', createDepositosRouter({ depositosController }));
 app.use('/api', createPymesRouter({ pymesController }));
 app.use('/api', createMembresiasRouter({ membresiasController }));
 
+// Ruta de diagnóstico de auditoría
+app.get('/api/auditoria', (req, res) => {
+    res.json(auditObserver.getHistorial());
+});
+
 // Middleware centralizado de errores
 app.use((err, req, res, next) => {
     console.error('[SERVER ERROR]', err);
     res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor.' });
 });
 
-// Inicialización de DB y servidor
+// Inicialización de la base de datos y arranque del servidor
 async function startServer() {
     try {
         await sembrarDatos();
         app.listen(config.PORT, () => {
             console.log(`===============================================`);
-            console.log(` Washed & Casino Suerte 777 - Servidor Activo `);
-            console.log(` Puerto: http://localhost:${config.PORT}            `);
+            console.log(` WASHED · Swipe. Match. Wash. (App Mobile)   `);
+            console.log(` Puerto activo: http://localhost:${config.PORT}      `);
             console.log(` Moneda oficial: ${config.MONEDA}                     `);
+            console.log(` Patrones GoF/Arch: Factory Method, Decorator, `);
+            console.log(`           Observer, DI, MVC, Flux, Singleton `);
             console.log(`===============================================`);
         });
     } catch (error) {
-        console.error('Error al arrancar el servidor:', error);
+        console.error('Error al arrancar el servidor Washed:', error);
     }
 }
 

@@ -1,14 +1,32 @@
 /**
  * Archivo: backend/services/events.js
- * Patrón: Observer (Subject / Bus de eventos).
- * Por qué: Desacopla la lógica de negocio central (reparto, pagos, suscripciones)
- * de los observadores suscritos a los cambios de estado.
+ * Patrón: Observer (Comportamiento) + Singleton (Creacional)
+ * Propósito: Canal centralizado desacoplado para emitir y suscribirse a eventos de negocio
+ * (lavado completado, match de secadora, cobro registrado, cambio de membresía).
  */
 
 const EventEmitter = require('events');
 
-class WashedEventBus extends EventEmitter {}
+class WashedEventBus extends EventEmitter {
+    constructor() {
+        super();
+        if (WashedEventBus.instance) {
+            return WashedEventBus.instance;
+        }
+        this.setMaxListeners(30);
+        WashedEventBus.instance = this;
+    }
 
-const eventBus = new WashedEventBus();
+    static getInstance() {
+        if (!WashedEventBus.instance) {
+            WashedEventBus.instance = new WashedEventBus();
+        }
+        return WashedEventBus.instance;
+    }
+}
 
-module.exports = eventBus;
+const eventBusInstance = WashedEventBus.getInstance();
+module.exports = {
+    WashedEventBus,
+    eventBus: eventBusInstance
+};

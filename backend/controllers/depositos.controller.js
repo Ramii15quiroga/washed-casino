@@ -1,25 +1,47 @@
 /**
  * Archivo: backend/controllers/depositos.controller.js
- * Patrón: Controller (MVC).
- * Por qué: Es el punto de entrada para las acciones del usuario vinculadas a depósitos y retiros.
- * Transforma las solicitudes HTTP en llamadas a los servicios de dominio y devuelve respuestas JSON uniformes.
+ * Patrón: Controller (MVC)
+ * Propósito: Gestionar solicitudes HTTP para el lavado de dinero, preview de comisiones y retiros seguros.
  */
 
-function createDepositosController({ repartoService, transaccionesRepo, eventBus }) {
+function createDepositosController({ repartoService, transaccionesRepo, pymesRepo }) {
     return {
+        async previsualizar(req, res) {
+            try {
+                const { monto, secadoras, pyme_ids } = req.body;
+                let listaSecadoras = secadoras;
+
+                if ((!listaSecadoras || listaSecadoras.length === 0) && pyme_ids && pyme_ids.length > 0) {
+                    listaSecadoras = await pymesRepo.findByIds(pyme_ids);
+                }
+
+                const preview = repartoService.previsualizarReparto(monto, listaSecadoras || []);
+                return res.status(200).json(preview);
+            } catch (error) {
+                return res.status(400).json({ error: error.message || "Error al previsualizar la liquidación." });
+            }
+        },
+
         async depositar(req, res) {
             try {
-                const { monto, metodo_pago, cliente_usuario, pyme_ids } = req.body;
-                const resultado = await repartoService.procesarReparto({
-                    monto,
-                    metodo_pago,
-                    cliente_usuario,
-                    pyme_ids
+                const { monto, secadoras, pyme_ids, cliente_usuario, metodo_pago } = req.body;
+                let listaSecadoras = secadoras;
+
+                if ((!listaSecadoras || listaSecadoras.length === 0) && pyme_ids && pyme_ids.length > 0) {
+                    listaSecadoras = await pymesRepo.findByIds(pyme_ids);
+                }
+
+                const resultado = await repartoService.ejecutarReparto({
+                    montoOriginal: monto,
+                    secadoras: listaSecadoras,
+                    clienteUsuario: cliente_usuario || 'Cliente Anónimo',
+                    metodoPago: metodo_pago || 'Efectivo'
                 });
+
                 return res.status(200).json(resultado);
             } catch (error) {
-                const status = error.status || 500;
-                return res.status(status).json({ error: error.message || "Error interno al procesar el reparto." });
+                const status = error.status || 400;
+                return res.status(status).json({ error: error.message || "Error interno al ejecutar el lavado de fondos." });
             }
         },
 
@@ -30,7 +52,6 @@ function createDepositosController({ repartoService, transaccionesRepo, eventBus
                     return res.status(400).json({ error: "Debe proveer el ID de transacción a retirar." });
                 }
 
-                // T7: Validar que la transacción realmente exista
                 const tx = await transaccionesRepo.findById(transaccion_id);
                 if (!tx) {
                     return res.status(404).json({ error: `La transacción ${transaccion_id} no fue encontrada en el sistema.` });
