@@ -8,18 +8,20 @@
 </head>
 <body>
 
-    <!-- Selector Superior de Estados (Mockup 5 Estados pedido por el PO) -->
-    <div class="mockup-controls">
-        <span>🧪 Estados Mockup PO:</span>
-        <button :class="{ active: state.estadoMockup === 'ideal' }" @click="setEstado('ideal')">1 · Ideal</button>
-        <button :class="{ active: state.estadoMockup === 'cargando' }" @click="setEstado('cargando')">2 · Cargando</button>
-        <button :class="{ active: state.estadoMockup === 'vacio' }" @click="setEstado('vacio')">3 · Vacío</button>
-        <button :class="{ active: state.estadoMockup === 'completa' }" @click="setEstado('completa')">4 · Completa</button>
-        <button :class="{ active: state.estadoMockup === 'error' }" @click="setEstado('error')">5 · Error</button>
-    </div>
+    <div id="app" style="display: flex; flex-direction: column; align-items: center; width: 100%;">
 
-    <div id="app" class="phone-wrapper">
-        <div class="phone">
+        <!-- Selector Superior de Estados (Mockup 5 Estados pedido por el PO) -->
+        <div class="mockup-controls">
+            <span>🧪 Estados Mockup PO:</span>
+            <button :class="{ active: state.estadoMockup === 'ideal' }" @click="setEstado('ideal')">1 · Ideal</button>
+            <button :class="{ active: state.estadoMockup === 'cargando' }" @click="setEstado('cargando')">2 · Cargando</button>
+            <button :class="{ active: state.estadoMockup === 'vacio' }" @click="setEstado('vacio')">3 · Vacío</button>
+            <button :class="{ active: state.estadoMockup === 'completa' }" @click="setEstado('completa')">4 · Completa</button>
+            <button :class="{ active: state.estadoMockup === 'error' }" @click="setEstado('error')">5 · Error</button>
+        </div>
+
+        <div class="phone-wrapper">
+            <div class="phone">
 
             <!-- TOAST NOTIFICATION FLOTANTE (Sin Alert) -->
             <div v-if="state.toast.visible" class="toast-container">
@@ -148,11 +150,11 @@
 
                     <!-- Barra de Capacidad Elegida -->
                     <div class="prog">
-                        <b>Capacidad elegida: USD {{ formatNumber(state.capacidadElegidaTotal) }} de USD {{ formatNumber(pozoNetoEstimado) }}</b>
-                        <div class="bar" :class="{ full: state.capacidadElegidaTotal >= pozoNetoEstimado }">
-                            <span :style="{ width: Math.min(100, Math.round((state.capacidadElegidaTotal / (pozoNetoEstimado || 1)) * 100)) + '%' }"></span>
+                        <b>Capacidad elegida: USD {{ formatNumber(state.estadoMockup === 'completa' ? pozoNetoEstimado : state.capacidadElegidaTotal) }} de USD {{ formatNumber(pozoNetoEstimado) }}</b>
+                        <div class="bar" :class="{ full: state.capacidadElegidaTotal >= pozoNetoEstimado || state.estadoMockup === 'completa' }">
+                            <span :style="{ width: (state.estadoMockup === 'completa' ? 100 : Math.min(100, Math.round((state.capacidadElegidaTotal / (pozoNetoEstimado || 1)) * 100))) + '%' }"></span>
                         </div>
-                        <div class="note" v-if="state.capacidadElegidaTotal < pozoNetoEstimado">
+                        <div class="note" v-if="state.capacidadElegidaTotal < pozoNetoEstimado && state.estadoMockup !== 'completa'">
                             Te faltan USD {{ formatNumber(Math.max(0, pozoNetoEstimado - state.capacidadElegidaTotal)) }}
                         </div>
                         <div class="note ok" v-else>
@@ -277,12 +279,12 @@
                     <!-- Botón CTA de Ejecución -->
                     <button
                         class="cta"
-                        :class="{ go: state.capacidadElegidaTotal >= pozoNetoEstimado }"
-                        :disabled="state.capacidadElegidaTotal < pozoNetoEstimado || state.ejecutandoLavado"
+                        :class="{ go: state.capacidadElegidaTotal >= pozoNetoEstimado || state.estadoMockup === 'completa' }"
+                        :disabled="(state.capacidadElegidaTotal < pozoNetoEstimado && state.estadoMockup !== 'completa') || state.ejecutandoLavado"
                         @click="ejecutarLavado"
                     >
                         <span v-if="state.ejecutandoLavado">Procesando con Decoradores… ⏳</span>
-                        <span v-else>Ejecutar reparto ({{ state.secadorasElegidas.length }} Secadoras)</span>
+                        <span v-else>Ejecutar reparto ({{ Math.max(state.secadorasElegidas.length, state.estadoMockup === 'completa' ? 2 : 0) }} Secadoras)</span>
                     </button>
 
                 </template>
@@ -671,6 +673,7 @@
 
         </div>
     </div>
+    </div>
 
     <!-- Scripts de la Aplicación -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -838,7 +841,23 @@
                 }
 
                 function setEstado(estado) {
+                    state.value.pestanaActual = 'lavado';
+                    state.value.pasoLavado = 2;
                     fluxActions.setEstadoMockup(estado);
+
+                    if (estado === 'completa') {
+                        state.value.capacidadElegidaTotal = pozoNetoEstimado.value;
+                        if (state.value.secadorasElegidas.length === 0 && state.value.secadorasDisponibles.length > 0) {
+                            state.value.secadorasElegidas = state.value.secadorasDisponibles.slice(0, 2);
+                        }
+                    } else if (estado === 'ideal') {
+                        if (state.value.secadorasPila.length === 0) {
+                            fluxActions.swipeReiniciarDescartadas();
+                        }
+                        if (state.value.capacidadElegidaTotal >= pozoNetoEstimado.value) {
+                            state.value.capacidadElegidaTotal = Math.round(pozoNetoEstimado.value * 0.62);
+                        }
+                    }
                 }
 
                 function cargarSecadoras() {
